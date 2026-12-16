@@ -8,7 +8,7 @@
 # On Windows CI (Git Bash), use cmd to run fvm.bat from PATH:
 # Example: make build ARGS="--target x86_64-pc-windows-msvc" FVM="cmd //c fvm"
 
-.PHONY: help setup setup-fvm setup-rust-tools setup-frb-codegen setup-android setup-web setup-fuzz codegen regen build build-android build-ios build-web run-example-web test-example-wasm test-web test-example test-example-ci test-example-web doctor drive-example build-example coverage-example create-consumer package-example-android package-example-ios package-example-macos verify-example-coverage verify-example-library test coverage analyze format format-check get clean version get-version check-new-openmls-version check-upstream-advisories check-exists-openmls-frb-release check-template-updates update-template check-targets check-msrv third-party-notices verify-third-party-notices verify-frb-pins verify-pub-limits verify-feature-graph verify-android-alignment verify-release-artifacts verify-library-loads actionlint rust-audit rust-deny rust-check rust-check-ios rust-test rust-clippy rust-clippy-web rust-doc rust-geiger fuzz fuzz-list fuzz-seed doc publish publish-dry-run rust-update update-changelog update-evidence release-frb release setup-repo-protections
+.PHONY: help setup setup-fvm setup-rust-tools setup-frb-codegen setup-android setup-web setup-fuzz codegen regen build build-android build-ios build-web run-example-web test-example-wasm test-web fetch-web check-web verify-web verify-web-staged verify-web-release restore-web test-example test-example-ci test-example-web doctor drive-example build-example coverage-example create-consumer package-example-android package-example-ios package-example-macos verify-example-coverage verify-example-library test coverage analyze format format-check get clean version get-version check-new-openmls-version check-upstream-advisories check-exists-openmls-frb-release check-template-updates update-template check-targets check-msrv third-party-notices verify-third-party-notices verify-frb-pins verify-pub-limits verify-feature-graph verify-android-alignment verify-release-artifacts verify-library-loads actionlint rust-audit rust-deny rust-check rust-check-ios rust-test rust-clippy rust-clippy-web rust-doc rust-geiger fuzz fuzz-list fuzz-seed doc publish publish-dry-run rust-update update-changelog update-evidence release-frb release setup-repo-protections
 
 # FVM command - can be overridden to provide full path on Windows CI
 FVM ?= fvm
@@ -18,6 +18,14 @@ FVM ?= fvm
 # binary of a different version produces different bindings, which makes CI
 # and local codegen runs disagree.
 FRB_CODEGEN_VERSION ?= 2.14.0-beta.2
+
+# cargo-deny decides what `make rust-deny` and its CI job accept, so a
+# different version is a different policy: one release reported an `ignore`
+# entry as never encountered (a warning) while an older one still needed it to
+# pass. Pinned here, the one place it is named; `make setup-rust-tools`
+# replaces any other version and `make rust-deny` refuses one. Dependabot does
+# not read it; it moves by hand.
+CARGO_DENY_VERSION := 0.22.3
 
 # Arguments are passed via ARGS variable
 ARGS ?=
@@ -42,7 +50,7 @@ help:
 	@echo "    make setup-frb-codegen            - Install pinned flutter_rust_bridge_codegen"
 	@echo "    make setup-android                - Install Android build tools (cargo-ndk)"
 	@echo "    make setup-web                    - Install web build tools (wasm-pack $(WASM_PACK_VERSION))"
-	@echo "    make setup-repo-protections       - Apply GitHub rulesets + both release environments (needs gh admin)"
+	@echo "    make setup-repo-protections       - Apply GitHub rulesets, Actions settings + both release environments (needs gh admin)"
 	@echo ""
 	@echo "  BUILD & CODEGEN"
 	@echo "    make codegen                      - Generate Dart bindings from Rust code"
@@ -52,7 +60,13 @@ help:
 	@echo "                                        Example: make build-android ARGS=\"--target arm64-v8a\""
 	@echo "    make build-ios                    - Build for iOS (device and both simulators)"
 	@echo "                                        Example: make build-ios ARGS=\"--target aarch64-apple-ios-sim\""
-	@echo "    make build-web                    - Build WASM for web platform"
+	@echo "    make build-web                    - Build WASM and install it over the committed wasm/"
+	@echo "    make restore-web                  - Put the committed wasm/ back after build-web"
+	@echo "    make fetch-web                    - Install the released WASM of the crate version (verified)"
+	@echo "    make verify-web                   - Check wasm/ is what web_module.json records (offline)"
+	@echo "    make verify-web-staged            - ...as staged: the pre-commit hook's check"
+	@echo "    make verify-web-release           - Check wasm/ is the released, attested module"
+	@echo "    make check-web                    - Check wasm/ fits this tree (release or local build)"
 	@echo "    make run-example-web              - Build WASM and run example/ in Chrome"
 	@echo "                                        Example: make run-example-web ARGS=\"--web-port=5599\""
 	@echo "    make test-example-wasm            - Build WASM and drive example/ compiled by dart2wasm"
@@ -106,7 +120,7 @@ help:
 	@echo "                                        Example: make check-targets ARGS=\"--ios --set 14.0\""
 	@echo "    make check-msrv                   - Check the minimum Rust version against the dependency graph"
 	@echo "                                        Example: make check-msrv ARGS=\"--update\""
-	@echo "    make rust-update                  - Re-resolve Cargo.lock for rust/Cargo.toml (cargo update --workspace)"
+	@echo "    make rust-update                  - Re-resolve Cargo.lock for rust/Cargo.toml (cargo update --workspace, unlocking a crate it needs)"
 	@echo "    make update-changelog             - Update CHANGELOG.md with AI"
 	@echo "                                        Example: make update-changelog ARGS=\"--version 1.0.0\""
 	@echo "    make update-evidence              - Write down what an upstream update changed"
@@ -198,11 +212,12 @@ setup-rust-tools:
 		echo "cargo-audit already installed"; \
 	fi
 	@$(MAKE) setup-frb-codegen
-	@if ! command -v cargo-deny >/dev/null 2>&1; then \
-		echo "Installing cargo-deny..."; \
-		cargo install cargo-deny --locked; \
+	@INSTALLED="$$(cargo deny --version 2>/dev/null | awk '{print $$NF}')"; \
+	if [ "$$INSTALLED" = "$(CARGO_DENY_VERSION)" ]; then \
+		echo "cargo-deny $(CARGO_DENY_VERSION) already installed"; \
 	else \
-		echo "cargo-deny already installed"; \
+		echo "Installing cargo-deny $(CARGO_DENY_VERSION) (found: $${INSTALLED:-none})..."; \
+		cargo install cargo-deny --version $(CARGO_DENY_VERSION) --locked --force; \
 	fi
 	@echo ""
 	@echo "Rust tools setup complete!"
@@ -309,15 +324,46 @@ READ_CRATE_VERSION = grep -m1 -E '^version[[:space:]]*=' rust/Cargo.toml \
 # Android ABI name is what cargo-ndk takes, and the directory is the triple. Only
 # what this run built is stamped: an older build of another target has to go on
 # being refused. So nothing is stamped when the build may have gone elsewhere —
-# `--target-dir`, or cargo's own variables for the directory and the target —
-# since a stale build where the hook looks would then pass for this one.
+# `--target-dir`, or cargo's own settings for the directory and the target —
+# since a stale build where the hook looks would then pass for this one. cargo-ndk
+# also takes `-tarm64-v8a` and `-t=arm64-v8a`; read as no target at all, either
+# stamped every ABI directory there was, stale ones with this run's stamp.
+#
+# Where cargo builds is asked of cargo, not read from one variable. The directory
+# has three names — CARGO_TARGET_DIR, CARGO_BUILD_TARGET_DIR and `build.target-dir`
+# in any config file cargo reads, a developer's own `~/.cargo/config.toml`
+# included — and a check of the first alone stamped a stale library under either
+# of the other two. `cargo metadata` resolves all three, from the directory the
+# build ran in, which `$(2)` names when it is not this one: cargo reads its config
+# files from there upwards. Its two paths are compared with each other and never
+# with one of ours, so nothing depends on how the platform writes a path: each
+# has its backslashes and slashes turned into single slashes first. No backslash
+# is spelt out as a pattern. cargo's JSON doubles a Windows backslash, and on
+# Windows a backslash pair in a recipe reached the shell as one, so a pattern
+# naming the doubled separator never matched and nothing was stamped there;
+# `tr '\\\\'` names the backslash whether its pairs arrive whole or halved.
+# What it cannot see is a target named in a config file (`build.target`): that
+# build goes to rust/target/<triple>/release/ with nothing here to say so.
 stamp_build = stamp() { \
 		[ -d "rust/target/$$1" ] || return 0; \
 		$(READ_CRATE_VERSION) > "rust/target/$$1/.crate-version"; \
 		cp rust/Cargo.lock "rust/target/$$1/.cargo-lock"; \
 	}; \
-	if [ -n "$${CARGO_TARGET_DIR:-}$${CARGO_BUILD_TARGET:-}$${CARGO_NDK_TARGET:-}" ]; then \
-		echo "Not stamped: CARGO_TARGET_DIR, CARGO_BUILD_TARGET or CARGO_NDK_TARGET is set, so the hook would not know this build."; \
+	if [ -n "$${CARGO_BUILD_TARGET:-}$${CARGO_NDK_TARGET:-}" ]; then \
+		echo "Not stamped: CARGO_BUILD_TARGET or CARGO_NDK_TARGET is set, so the hook would not know this build."; \
+		exit 0; \
+	fi; \
+	if ! layout=$$(cd $(if $(2),$(2),.) && cargo metadata --format-version 1 --no-deps $(if $(2),,--manifest-path rust/Cargo.toml) 2>&1); then \
+		echo "Not stamped: cargo did not say where it builds, so the hook may not find this build:"; \
+		echo "$$layout"; \
+		exit 0; \
+	fi; \
+	built_in=$$(printf '%s\n' "$$layout" | sed -n -E 's/.*"target_directory":"([^"]*)".*/\1/p'); \
+	crate_in=$$(printf '%s\n' "$$layout" | sed -n -E 's/.*"workspace_root":"([^"]*)".*/\1/p'); \
+	built_at=$$(printf '%s' "$$built_in" | tr '\\\\' / | tr -s /); \
+	crate_at=$$(printf '%s' "$$crate_in" | tr '\\\\' / | tr -s /); \
+	if [ -z "$$crate_at" ] || [ "$$built_at" != "$$crate_at/target" ]; then \
+		echo "Not stamped: cargo builds into $${built_in:-a directory it did not name}, not $${crate_in:-its workspace}/target, so the hook would not find this build."; \
 		exit 0; \
 	fi; \
 	stamped=; set -- $(ARGS); \
@@ -333,6 +379,8 @@ stamp_build = stamp() { \
 		case "$$1" in \
 			--target|-t) target="$$2"; shift ;; \
 			--target=*) target="$${1\#--target=}" ;; \
+			-t=*) target="$${1\#-t=}" ;; \
+			-t?*) target="$${1\#-t}" ;; \
 		esac; \
 		shift; \
 		case "$$target" in \
@@ -361,7 +409,8 @@ EXAMPLE_FLUTTER ?= flutter
 # build for a missing dependency — so nothing it watches changes now, and `dart
 # test`, `dart run` and an app's next build keep loading the download. The shared
 # download cache stays. The example has a cache of its own, and Flutter a stamp
-# above it that skips the hook altogether; `run-example-web` says more on that.
+# above it that skips the hook altogether.
+# So does example_cli/, where `dart run` kept the download after `make build`.
 #
 # ⚠ `install_code_assets.stamp` as well, and that one is not about a local build.
 # Each build mode has its own stamps, and all of them install into one directory,
@@ -373,7 +422,20 @@ EXAMPLE_FLUTTER ?= flutter
 # The hook's target is `dart_build` up to Flutter 3.44, and `build_hooks` followed
 # by `link_hooks` from 3.47 (flutter_tools' native_assets.dart): a name missed
 # here is a stamp that survives, and then a hook that does not run again.
-forget_hook_results = rm -rf .dart_tool/hooks_runner/openmls $(EXAMPLE_DIR)/.dart_tool/hooks_runner/openmls; \
+#
+# ⚠ And Gradle's own record of an Android build, build/app/intermediates/flutter/,
+# which sits above all of that. Gradle runs Flutter's build of the Dart half, and
+# with it the hook, only when the inputs it was told of or the outputs it keeps
+# there have changed. The hook's results are neither, so after a build with the
+# same arguments Gradle reports the task UP-TO-DATE and nothing below runs: the
+# app keeps the library it was built with, and nothing says which one that was.
+# `make verify-example-library` then failed a run in which every test had passed,
+# a profile run under `flutter drive` repeated after the try before it was killed;
+# measured on 3.38.4 with two identical `flutter build apk --profile`. With the
+# outputs gone the task runs again, a few seconds' work.
+forget_hook_results = rm -rf .dart_tool/hooks_runner/openmls $(EXAMPLE_DIR)/.dart_tool/hooks_runner/openmls \
+	example_cli/.dart_tool/hooks_runner/openmls \
+	$(EXAMPLE_DIR)/build/app/intermediates/flutter; \
 	rm -f $(foreach dir,$(EXAMPLE_DIR)/build $(EXAMPLE_DIR)/.dart_tool/flutter_build, \
 		$(foreach stamp,dart_build build_hooks link_hooks install_code_assets,$(dir)/*/$(stamp).stamp))
 
@@ -403,7 +465,7 @@ build-android:
 	@echo "Building Rust library for Android..."
 	@PLATFORM=$$(dart scripts/get_android_min_sdk.dart) && \
 		cd rust && cargo ndk --platform $$PLATFORM build --release $(ARGS)
-	@$(call stamp_build,aarch64-linux-android/release armv7-linux-androideabi/release i686-linux-android/release x86_64-linux-android/release)
+	@$(call stamp_build,aarch64-linux-android/release armv7-linux-androideabi/release i686-linux-android/release x86_64-linux-android/release,rust)
 	@$(forget_hook_results)
 	@echo ""
 	@echo "Build complete! Library at: rust/target/<arch>/release/"
@@ -425,63 +487,115 @@ build-ios:
 
 build-web:
 	@echo "Building WASM for web..."
+# The last build's stamps go first. wasm-pack writes over the module where it
+# stands, so a build stopped halfway left a half-written module beside a stamp
+# that vouched for it; without one, `make check-web` refuses it instead.
+	@rm -f rust/target/wasm32/.crate-version rust/target/wasm32/.cargo-lock
 	cd rust && wasm-pack build --target no-modules --release \
 		--out-dir target/wasm32 --out-name openmls_frb --no-typescript
 	@rm -f rust/target/wasm32/.gitignore rust/target/wasm32/package.json
-# Stamp the crate version beside the module. The build hook prefers this local
-# build over the released one, so it needs a way to tell WHICH crate version
-# produced it — and nothing else here can say. The files change on every
-# rebuild and their timestamps move on a checkout or a stash, in both
-# directions, so neither content nor mtime answers it. Without the stamp a
-# wasm directory left over from an earlier version is served silently, and
-# `rustContentHash` does not catch that: it hashes only the bridged functions'
-# names, which a patch release leaves unchanged while replacing the native
-# code behind them. The same first-`version` match the hook's own parser uses.
+# The global the loader script declares. wasm-bindgen calls it `wasm_bindgen` in
+# every package and wasm-pack cannot pass it another name, so two packages built
+# this way could not load in one web page: the second script's declaration
+# fails, and its calls reach the first module. It takes the name the generated
+# bindings read the module by (`wasmBindgenName` in
+# lib/src/rust/frb_generated.dart, which `make codegen` takes from
+# `wasm_bindgen_name` in flutter_rust_bridge.yaml), and `var` for wasm-bindgen's
+# `let`: a top-level `var` of a classic script is a property of `window`, where
+# the bindings look, so the loader needs no `Function` constructor and a page no
+# 'unsafe-eval'. Only the declaration the script opens with, once: a
+# wasm-bindgen that writes it any other way stops the build here, rather than
+# ship a module nothing can find.
+	@js=rust/target/wasm32/openmls_frb.js; \
+	name=$$(sed -n "s/^ *wasmBindgenName: '\([A-Za-z_][A-Za-z0-9_]*\)',\$$/\1/p" lib/src/rust/frb_generated.dart); \
+	if [ -z "$$name" ]; then \
+		echo "lib/src/rust/frb_generated.dart names no wasmBindgenName: run make codegen"; exit 1; \
+	fi; \
+	if [ "$$(grep -ow wasm_bindgen "$$js" | wc -l | tr -d ' ')" != 1 ] || ! head -n 1 "$$js" | grep -q '^let wasm_bindgen = '; then \
+		echo "$$js does not open with the one declaration of wasm_bindgen this build renames: has wasm-bindgen's no-modules output changed?"; exit 1; \
+	fi; \
+	sed "1s/^let wasm_bindgen = /var $$name = /" "$$js" > "$$js.tmp" && mv "$$js.tmp" "$$js"
+# Stamp the crate version beside the module, and copy the lock file it was made
+# from: `make check-web`, which `make test-example-web` runs first, accepts a
+# local build in wasm/ only when both match the tree. Nothing
+# else can tell WHICH crate produced it: the files change on every rebuild and
+# their timestamps move on a checkout or a stash, and `rustContentHash` hashes
+# only the bridged functions' names, which a patch release leaves unchanged
+# while replacing the code behind them. The same first-`version` match the
+# scripts' own parser uses.
 	@$(READ_CRATE_VERSION) > rust/target/wasm32/.crate-version
-# And the lock file it was made from, which the hook compares with
-# rust/Cargo.lock: the dependencies move without the crate version.
 	@cp rust/Cargo.lock rust/target/wasm32/.cargo-lock
-# The web path of the hook declares these files only while they exist, as the
-# native path does its library, so a hook that last ran without them would not
-# run again for them (see forget_hook_results).
-	@$(forget_hook_results)
+# Then over the committed module in wasm/, which pubspec.yaml declares as the
+# package's web asset: what the example, and any app depending on this checkout,
+# loads. The tree shows it as changed, and it is never committed (`make
+# verify-web`, the release scripts and the pre-commit hook refuse it); `make
+# restore-web` puts the committed module back. A plain copy, because the
+# release workflow's WASM job runs this target with no Dart SDK.
+	@mkdir -p wasm
+	@cp rust/target/wasm32/openmls_frb.js rust/target/wasm32/openmls_frb_bg.wasm wasm/
 	@echo ""
-	@echo "Build complete! WASM files at: rust/target/wasm32/ (crate $$(cat rust/target/wasm32/.crate-version))"
+	@echo "Build complete! WASM in rust/target/wasm32/ and wasm/ (crate $$(cat rust/target/wasm32/.crate-version))"
 
-# Run the example app in a browser against a freshly built WASM module.
-#
-# The order is the whole point, and each step is there because skipping it has
-# a failure mode:
-#
-#   1. `make build-web` first, because nothing else in this repository compiles
-#      wasm32 on demand — running the app without it serves whatever was built
-#      last, which can be a different commit's Rust.
-#   2. `rm -rf example/web/pkg` next, so no copy left by an earlier build
-#      survives to be served in place of the one just compiled.
-#   3. `rm -f example/build/*/dart_build.stamp` — load-bearing, not hygiene.
-#      `flutter run` keys its build directory on the engine revision, the
-#      entrypoint, the build mode and the output path; the TARGET PLATFORM is
-#      not part of that key, so a debug run for macOS and a debug run for
-#      Chrome share one directory and therefore one `dart_build` stamp.
-#      Whichever ran first leaves a stamp naming ITS dependencies — a `.dylib`,
-#      not the wasm — Flutter finds every one of them unchanged, logs
-#      `Skipping target: dart_build`, and the build hook is never invoked at
-#      all. The hook cannot declare its way out of that: the skip happens above
-#      `hooks_runner`, so nothing the hook declares is ever read. Together with
-#      step 2 it turns a stale `web/pkg/` into a missing one, and `init()`
-#      then throws a StateError for it — flutter_rust_bridge itself would
-#      wait forever for `pkg/openmls_frb.js` to fire `load`, since the dev
-#      server serves the app's HTML page in its place, with a 200. A
-#      stamp that does not exist cannot be stale, and an unmatched glob is
-#      a no-op under `rm -f`. Flutter 3.44 and later run build hooks per
-#      target platform, outside that stamp, so this matters on 3.38 to 3.41.
-#   4. `flutter run -d chrome` last. ARGS="--wasm" compiles the Dart half with
-#      dart2wasm instead; the Rust side is a wasm module either way.
+# The committed module: `make release` installs the released module of the
+# crate version in rust/Cargo.toml, checked against the release's checksums
+# file and build attestation, and commits it with web_module.json. Between
+# releases:
+#   fetch-web           that module, for the crate version in rust/Cargo.toml
+#   verify-web          wasm/ holds what web_module.json records, and nothing
+#                       else (no network)
+#   verify-web-release  ...and that is the attested release the manifest names
+#                       (every CI run); ARGS=--current: the release of the crate
+#                       version in rust/Cargo.toml, too (publishing)
+#   restore-web         the committed module, after `make build-web`
+#   check-web           wasm/ is the committed release of the crate version, or
+#                       a local build stamped with this tree's crate version
+#                       and lock file (`make test-example-web` runs it)
+# See scripts/src/web_module.dart. fetch-web and verify-web-release need an
+# authenticated gh, 2.68.0 or later (`attestation verify --source-ref`).
+fetch-web:
+	$(FVM) dart scripts/web_module.dart fetch
+
+check-web:
+	@$(FVM) dart scripts/web_module.dart check
+
+verify-web:
+	@$(FVM) dart scripts/web_module.dart verify
+
+# The pre-commit hook's check: wasm/ and web_module.json as staged, which is
+# what the commit records. A target of its own, not ARGS: make release runs
+# verify-web through publish-dry-run with its own ARGS in the environment.
+verify-web-staged:
+	@$(FVM) dart scripts/web_module.dart verify --staged
+
+verify-web-release:
+	$(FVM) dart scripts/web_module.dart verify-release $(ARGS)
+
+# Staged, modified or new: the module files go back to what HEAD holds, and
+# those HEAD does not hold (before the first release, all of them) are removed.
+restore-web:
+	@files="wasm/openmls_frb.js wasm/openmls_frb_bg.wasm web_module.json"; \
+	for f in $$files; do \
+		if git cat-file -e "HEAD:$$f" 2>/dev/null; then \
+			git restore --source=HEAD --staged --worktree -- "$$f" || exit 1; \
+		else \
+			git rm -q --cached --ignore-unmatch -- "$$f" >/dev/null; rm -f "$$f"; \
+		fi; \
+	done; \
+	if [ -f web_module.json ]; then \
+		echo "wasm/ holds the committed module again."; \
+	else \
+		echo "No module committed yet, and wasm/ holds none again: make fetch-web installs the released one."; \
+	fi
+
+# Run the example app in a browser against a freshly built WASM module:
+# `make build-web` installs it in wasm/, the package's web asset, which Flutter
+# serves to the example like to any app that depends on the package. No build
+# hook is involved, so nothing an earlier run left in build/ can stand in its
+# way. ARGS="--wasm" compiles the Dart half with dart2wasm instead; the Rust
+# side is a wasm module either way.
 #
 # Pass flutter arguments through ARGS, e.g. ARGS="--web-port=5599".
 run-example-web: build-web
-	@rm -rf example/web/pkg
-	@rm -f example/build/*/dart_build.stamp
 	cd example && $(FVM) flutter run -d chrome $(ARGS)
 
 # Drive example/integration_test/dart2wasm_test.dart in headless Chrome, with
@@ -489,8 +603,6 @@ run-example-web: build-web
 # has no WebGL, so SwiftShader is forced and the test asserts kIsWasm.
 #   make test-example-wasm CHROMEDRIVER=/path/to/chromedriver
 test-example-wasm: build-web
-	@rm -rf example/web/pkg
-	@rm -f example/build/*/dart_build.stamp
 	@command -v "$(or $(CHROMEDRIVER),chromedriver)" >/dev/null || { echo "chromedriver not found; pass CHROMEDRIVER=/path"; exit 1; }
 	@"$(or $(CHROMEDRIVER),chromedriver)" --port=4444 & driver=$$!; \
 	cd example && $(FVM) flutter drive -d web-server --wasm \
@@ -518,7 +630,7 @@ export WASM_BINDGEN_TEST_TIMEOUT
 # Run the crate's #[wasm_bindgen_test] tests in a real headless browser.
 #
 # THE ONLY TARGET HERE THAT EXECUTES WEB CODE. `make test` is the Dart VM and
-# `make build-web` only compiles, so without this every
+# `make build-web` builds without running, so without this every
 # `cfg(target_arch = "wasm32")` branch in the crate is reachable by no check at
 # all. Those branches are precisely the ones nothing else can cover: a wasm32
 # body is a *different implementation* of the same function rather than the
@@ -569,13 +681,16 @@ test-web:
 #   the host          `make build`             rust/target/release/
 #   Android           `make build-android`     rust/target/<triple>/release/
 #   iOS               `make build-ios`         rust/target/<triple>/release/
-#   the web           `make build-web`         rust/target/wasm32/
+#   the web           `make build-web`         wasm/ (the committed module otherwise)
 # With none of those it downloads the release of the crate version in
 # rust/Cargo.toml, which is how CI tests a release. A local build from another
 # crate version or lock file stops the hook (HookException) rather than being
 # loaded, so the failure you get is the instruction to rebuild. One from older
 # Rust sources under the same version and lock file is loaded as it is: rebuild
 # after changing rust/.
+# The browser has no hook to ask: it loads wasm/, which `make test-example-web`
+# holds to the committed release of the crate version or a local build stamped
+# with this tree's crate version and lock file (`make check-web`).
 #
 # `flutter test` forces debug mode. `drive-example` below is for the other modes.
 test-example:
@@ -598,7 +713,9 @@ drive-example:
 # once and is never run again; a run that never got that far (the app did not
 # connect, the device or the connection went away) runs again, up to --attempts.
 # An app that sends nothing for 8 minutes into its tests is stopped, and fails the
-# run if it was still running on a device that answered.
+# run if it was still running on a device that answered. A run with no test
+# started 5 minutes after flutter said the app was built, or 20 after it began
+# when flutter never said so, is stopped as one that did not finish.
 # scripts/test_example_ci.dart lists the options.
 #   make test-example-ci ARGS="--attempts 3 -- -d <device>"
 #   make test-example-ci ARGS="--drive -- --profile -d <device>"
@@ -621,7 +738,7 @@ build-example:
 
 # Run them in a real browser. This is the only target here that executes the DART
 # half of the web build against the wasm module: `make test-web` runs the crate's
-# own #[wasm_bindgen_test]s, `make build-web` only compiles, and `flutter test`
+# own #[wasm_bindgen_test]s, `make build-web` builds without running, and `flutter test`
 # cannot run integration tests on the web at all.
 #
 # NOT `--wasm`, for the reason `run-example-web` gives. `--release` is the dart2js
@@ -629,8 +746,9 @@ build-example:
 #   make test-example-web ARGS="--release"
 #
 # Pass a chromedriver matching the browser, as for `test-web`; it is never
-# downloaded. `example/web/pkg` goes first so what is served is what the hook
-# provisioned just now.
+# downloaded. For example/, the module in wasm/ is checked first: the committed
+# release of the crate version, or a local build stamped with this tree's crate
+# version and lock file.
 CHROMEDRIVER_PORT ?= 4444
 
 test-example-web:
@@ -639,8 +757,7 @@ test-example-web:
 		echo "No chromedriver: pass CHROMEDRIVER=/path/to/chromedriver, or put one on PATH."; \
 		exit 1; \
 	fi; \
-	rm -rf $(EXAMPLE_DIR)/web/pkg; \
-	$(forget_hook_results); \
+	if [ "$(EXAMPLE_DIR)" = example ]; then $(MAKE) --no-print-directory check-web || exit 1; fi; \
 	"$$driver" --port=$(CHROMEDRIVER_PORT) >/dev/null 2>&1 & driver_pid=$$!; \
 	trap 'kill $$driver_pid 2>/dev/null' EXIT; \
 	cd $(EXAMPLE_DIR) && $(FVM) $(example_drive) -d web-server --browser-name=chrome \
@@ -736,7 +853,7 @@ package-example-macos:
 	@$(call check_apple_library,$$(ls -d $(EXAMPLE_DIR)/build/macos/Build/Products/Release/*.app)/Contents/Frameworks/openmls_frb.framework/openmls_frb,arm64 x86_64,MACOS)
 
 # Check that the app the tests ran in loaded the library the run says it tests.
-# The hook chooses, and it can choose quietly: a run meant to test this tree that
+# The hook chooses (on the web, wasm/ does), and it can choose quietly: a run meant to test this tree that
 # ended up downloading the release goes green over code the tree has replaced.
 # Run it after the tests.
 #   make verify-example-library ARGS="--built"
@@ -894,6 +1011,11 @@ actionlint:
 	@actionlint $(ARGS)
 
 rust-deny:
+	@INSTALLED="$$(cargo deny --version 2>/dev/null | awk '{print $$NF}')"; \
+	if [ "$$INSTALLED" != "$(CARGO_DENY_VERSION)" ]; then \
+		echo "cargo-deny $(CARGO_DENY_VERSION) is the version this policy is checked with; found $${INSTALLED:-none}. Run 'make setup-rust-tools'."; \
+		exit 1; \
+	fi
 	cargo deny --manifest-path rust/Cargo.toml check $(ARGS)
 
 # =============================================================================
@@ -1072,7 +1194,7 @@ verify-library-loads:
 # (`.github/dependabot.yml`). A first lockfile is still built in full.
 rust-update:
 	@echo "Updating Cargo.lock..."
-	@cd rust && cargo update --workspace
+	@$(FVM) dart scripts/update_lockfile.dart
 	@echo ""
 	@echo "Regenerating third-party notices for the new dependency graph..."
 	@$(MAKE) third-party-notices
@@ -1192,8 +1314,18 @@ get-version:
 # Publishing
 # =============================================================================
 
-publish-dry-run: verify-pub-limits
-	$(FVM) dart pub publish --dry-run
+publish-dry-run: verify-pub-limits verify-web
+# And the archive must hold the web module, once there is one: a .pubignore
+# rule that caught wasm/ would publish a package whose web build cannot load.
+	@$(FVM) dart pub publish --dry-run > .dart_tool/publish-dry-run.log 2>&1; \
+	status=$$?; cat .dart_tool/publish-dry-run.log; \
+	if [ $$status -ne 0 ]; then exit $$status; fi; \
+	if [ -f web_module.json ]; then \
+		for f in openmls_frb.js openmls_frb_bg.wasm web_module.json; do \
+			grep -q "$$f" .dart_tool/publish-dry-run.log || \
+				{ echo "The package would not hold $$f: check .pubignore."; exit 1; }; \
+		done; \
+	fi
 
 publish:
 ifndef CI
@@ -1213,5 +1345,6 @@ ifndef CI
 	@echo ""
 	@exit 1
 else
+	$(FVM) dart scripts/web_module.dart verify-release --current
 	$(FVM) dart pub publish $(ARGS)
 endif

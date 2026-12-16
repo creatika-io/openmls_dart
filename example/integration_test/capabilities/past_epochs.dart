@@ -107,6 +107,78 @@ void pastEpochCapabilities() {
       expect(await _read(alice, group, twoBack), 'two epochs late');
     });
 
+    capability('a message from a past epoch says which epoch it was sent in '
+        'and whose it is', () async {
+      final alice = await Party.create('alice');
+      final bob = await Party.create('bob');
+      final group = await groupOf(alice, [bob]);
+      await alice.engine.setPastEpochDeletionPolicyKeepAll(groupIdBytes: group);
+
+      final late = await bob.send(group, 'sent in epoch 1');
+      await _advance(alice, group);
+      await _advance(alice, group);
+
+      // `epoch` is where the group is now; `messageEpoch` and
+      // `senderCredential` are the message's own.
+      final received = await alice.receive(group, late);
+      expect(received.epoch, BigInt.from(3));
+      expect(received.messageEpoch, BigInt.one);
+      expect(
+        MlsCredential.deserialize(bytes: received.senderCredential!).identity(),
+        bob.identity,
+      );
+    });
+
+    capability('a message a removed member writes after its leaf was given '
+        "to a new member is named as the removed member's", () async {
+      final alice = await Party.create('alice');
+      final bob = await Party.create('bob');
+      final dave = await Party.create('dave');
+      final config = _keeping(alice.config, maxPastEpochs: 5);
+      final group = await groupOf(alice, [bob], config: config);
+      final leaf = await bob.engine.groupOwnIndex(groupIdBytes: group);
+
+      // Alice removes Bob, who never learns of it, and adds Dave, who takes
+      // the leaf Bob had.
+      await alice.engine.removeMembers(
+        groupIdBytes: group,
+        signerBytes: alice.signer,
+        memberIndices: [leaf],
+      );
+      await alice.engine.mergePendingCommit(groupIdBytes: group);
+      final added = await alice.engine.addMembers(
+        groupIdBytes: group,
+        signerBytes: alice.signer,
+        keyPackagesBytes: [await dave.keyPackage()],
+      );
+      await alice.engine.mergePendingCommit(groupIdBytes: group);
+      await dave.join(added.welcome, config: config);
+      expect(await dave.engine.groupOwnIndex(groupIdBytes: group), leaf);
+
+      // Bob still holds the secrets of the epoch he was removed from.
+      final late = await bob.send(group, 'from bob, after removal');
+      final received = await alice.receive(group, late);
+      expect(textOf(received.applicationMessage!), 'from bob, after removal');
+      expect(received.epoch, BigInt.from(3));
+      expect(received.messageEpoch, BigInt.one);
+      expect(
+        MlsCredential.deserialize(bytes: received.senderCredential!).identity(),
+        bob.identity,
+      );
+
+      // The index is Bob's in his epoch; in the group as it is now it is
+      // Dave's, which is why the credential is the one to go by.
+      expect(received.senderIndex, leaf);
+      final holder = await alice.engine.groupMemberAt(
+        groupIdBytes: group,
+        leafIndex: leaf,
+      );
+      expect(
+        MlsCredential.deserialize(bytes: holder!.credential).identity(),
+        dave.identity,
+      );
+    });
+
     capability('deleting every past epoch makes them unreadable, and keeps '
         'the policy that records the next ones', () async {
       final alice = await Party.create('alice');

@@ -217,6 +217,18 @@ fn own_private_message_error(looks_like_own_commit: bool) -> String {
     }
 }
 
+/// The epoch `processed` was sent in and its sender's credential, serialized,
+/// both as OpenMLS authenticated them. For a message from a past epoch they
+/// come from that epoch's stored members, not from the current tree, which is
+/// why they are read here and not looked up by the sender's leaf index.
+fn message_origin(processed: &ProcessedMessage) -> Result<(Option<u64>, Option<Vec<u8>>), String> {
+    let credential = processed
+        .credential()
+        .tls_serialize_detached()
+        .map_err(|e| format!("Failed to serialize sender credential: {}", e))?;
+    Ok((Some(processed.epoch().as_u64()), Some(credential)))
+}
+
 /// The binding's form of a sender, as MLS authenticated it.
 fn sender_info(sender: &Sender) -> Result<MlsSenderInfo, String> {
     Ok(match sender {
@@ -325,6 +337,10 @@ fn proposal_info(group: &MlsGroup, queued: &QueuedProposal) -> Result<StagedProp
             _ => None,
         },
         sender: sender_info(queued.sender())?,
+        sender_member: match queued.sender() {
+            Sender::Member(index) => member_info(group, *index)?,
+            _ => None,
+        },
         by_reference: matches!(queued.proposal_or_ref_type(), ProposalOrRefType::Reference),
         leaf,
         affected_member,
@@ -458,19 +474,69 @@ pub struct CreateMessageResult {
 
 pub struct ProcessedMessageResult {
     pub message_type: ProcessedMessageType,
+    /// The sender's leaf index when a member sent it, **in the epoch the
+    /// message was sent in** (`messageEpoch`), which need not be the group's
+    /// current one. With past epochs kept (`maxPastEpochs` above zero), an
+    /// application message from an earlier epoch is still accepted, and the
+    /// leaf it names may since have been given to another member:
+    /// `groupMemberAt` with this index then returns that other member. Tell
+    /// who sent a message by `senderCredential`, never by looking this index
+    /// up in the current group.
     pub sender_index: Option<u32>,
+    /// The epoch the group was in when the message was processed — for a
+    /// commit, the epoch it was applied to. It is **not** the epoch of an
+    /// application message that arrives from an earlier epoch: that is
+    /// `messageEpoch`.
     pub epoch: u64,
     pub application_message: Option<Vec<u8>>,
     pub has_staged_commit: bool,
     pub has_proposal: bool,
     pub proposal_type: Option<MlsProposalType>,
+    /// The epoch the message was sent in, as MLS authenticated it. Lower than
+    /// `epoch` for an application message from a past epoch, which the engine
+    /// accepts only while that epoch's secrets are kept (`maxPastEpochs`);
+    /// a commit or a proposal is accepted in the current epoch alone. Always
+    /// set by the engine; optional only so code that builds a result itself
+    /// keeps compiling.
+    pub message_epoch: Option<u64>,
+    /// The credential the message's signature was verified under,
+    /// serialized. Where it comes from depends on who sent the message, which
+    /// `processMessageWithInspect` and `inspectMessage` report as `sender`:
+    /// - a member: the credential in that member's leaf **in the group of
+    ///   `messageEpoch`**. A member removed since then is still named here by
+    ///   its own credential, whoever holds its leaf now;
+    /// - an external sender: its entry in that epoch's `ExternalSenders`;
+    /// - a new member joining by an external commit: the credential the
+    ///   commit itself carries. Nothing but the commit vouches for it.
+    ///
+    /// For a commit it is the committer's credential before the commit, which
+    /// a commit that changes the committer's credential replaces.
+    ///
+    /// What this does **not** say: that the sender is a member now — a
+    /// message from a past epoch is accepted from a member since removed;
+    /// that the credential belongs to one member only — MLS keeps signature
+    /// keys unique, not credentials; or that it names who it claims to, which
+    /// is for the application to check against its own source of trust.
+    ///
+    /// Always set by the engine; optional only so code that builds a result
+    /// itself keeps compiling.
+    pub sender_credential: Option<Vec<u8>>,
 }
 
 pub struct ProcessedMessageInspectResult {
     pub message_type: ProcessedMessageType,
     /// The sender's leaf index when a member sent it; `None` for an external
-    /// sender or a new member — `sender` tells those apart.
+    /// sender or a new member — `sender` tells those apart. The index is the
+    /// sender's **in the epoch the message was sent in** (`messageEpoch`):
+    /// with past epochs kept (`maxPastEpochs` above zero), the leaf it names
+    /// may since have been given to another member, whom `groupMemberAt` then
+    /// returns for it. Identify the sender by `senderCredential`, never by
+    /// looking this index up in the current group.
     pub sender_index: Option<u32>,
+    /// The epoch the group was in when the message was processed — for a
+    /// commit, the epoch it applies to. It is **not** the epoch of an
+    /// application message that arrives from an earlier epoch: that is
+    /// `messageEpoch`.
     pub epoch: u64,
     pub application_message: Option<Vec<u8>>,
     pub staged_commit_info: Option<StagedCommitInfo>,
@@ -484,6 +550,36 @@ pub struct ProcessedMessageInspectResult {
     /// Remove takes out — as `stagedCommitInfo.proposals` reports them for a
     /// commit.
     pub proposal_info: Option<StagedProposalInfo>,
+    /// The epoch the message was sent in, as MLS authenticated it. Lower than
+    /// `epoch` for an application message from a past epoch, which the engine
+    /// accepts only while that epoch's secrets are kept (`maxPastEpochs`);
+    /// a commit or a proposal is accepted in the current epoch alone. Always
+    /// set by the engine; optional only so code that builds a result itself
+    /// keeps compiling.
+    pub message_epoch: Option<u64>,
+    /// The credential the message's signature was verified under,
+    /// serialized. Where it comes from depends on `sender` (in
+    /// `processMessageWithInspect` and `inspectMessage`):
+    /// - a member: the credential in that member's leaf **in the group of
+    ///   `messageEpoch`**. A member removed since then is still named here by
+    ///   its own credential, whoever holds its leaf now;
+    /// - an external sender: its entry in that epoch's `ExternalSenders`;
+    /// - a new member joining by an external commit: the credential the
+    ///   commit itself carries. Nothing but the commit vouches for it.
+    ///
+    /// For a commit it is the committer's credential before the commit, which
+    /// a commit that changes the committer's credential replaces:
+    /// `stagedCommitInfo.committerCredential` is the one after it.
+    ///
+    /// What this does **not** say: that the sender is a member now — a
+    /// message from a past epoch is accepted from a member since removed;
+    /// that the credential belongs to one member only — MLS keeps signature
+    /// keys unique, not credentials; or that it names who it claims to, which
+    /// is for the application to check against its own source of trust.
+    ///
+    /// Always set by the engine; optional only so code that builds a result
+    /// itself keeps compiling.
+    pub sender_credential: Option<Vec<u8>>,
 }
 
 pub struct KeyPackageResult {
@@ -1422,6 +1518,14 @@ impl MlsEngine {
     /// engine cannot tell a later epoch of the stored group from another
     /// group under the same ID, which anyone can create: replace only from a
     /// GroupInfo whose source the application trusts to speak for that group.
+    ///
+    /// **The group is stored as joined in this call, before the delivery
+    /// service has accepted the commit.** If it does not — another commit took
+    /// the epoch — this engine holds a state the other members never reach.
+    /// Join again from a GroupInfo of the group's current epoch, with
+    /// `replaceStoredGroup: true`: the attempt that lost is now the group this
+    /// engine stores under that ID, so a plain retry is refused, a first join
+    /// included.
     #[allow(deprecated)]
     #[allow(clippy::too_many_arguments)]
     #[cfg(feature = "full-api")]
@@ -1498,6 +1602,10 @@ impl MlsEngine {
     /// engine cannot tell a later epoch of the stored group from another group
     /// under the same ID: replace only from a GroupInfo whose source the
     /// application trusts to speak for that group.
+    ///
+    /// As there, the group is stored as joined before the delivery service has
+    /// accepted the commit: if it does not, join again from a GroupInfo of the
+    /// group's current epoch with `replaceStoredGroup: true`.
     #[allow(clippy::too_many_arguments)]
     pub async fn join_group_external_commit_v2(
         &self,
@@ -2718,6 +2826,7 @@ impl MlsEngine {
             _ => None,
         };
         let epoch = group.epoch().as_u64();
+        let (message_epoch, sender_credential) = message_origin(&processed)?;
 
         let (message_type, application_message, has_staged_commit, has_proposal, proposal_type) =
             match processed.into_content() {
@@ -2770,6 +2879,7 @@ impl MlsEngine {
 
         Ok(ProcessedMessageResult {
             message_type, sender_index, epoch, application_message, has_staged_commit, has_proposal, proposal_type,
+            message_epoch, sender_credential,
         })
     }
 
@@ -2818,6 +2928,18 @@ impl MlsEngine {
     /// to who it names. Verify each against the application's own source of
     /// trust before acting on it.
     ///
+    /// **An external commit can remove a member, and nothing checks which.**
+    /// A commit whose `sender.kind` is `newMemberCommit` comes from outside
+    /// the group — it is how a client joins, or rejoins, from a GroupInfo —
+    /// and it may carry Remove proposals. RFC 9420 §12.4.3.2 leaves it to the
+    /// application to check that each member it removes is one the joiner may
+    /// replace, and OpenMLS does not check it either. Compare
+    /// `stagedCommitInfo.removeCredentials` with
+    /// `stagedCommitInfo.committerCredential`: a rejoining client removes its
+    /// own earlier leaf and no other.
+    /// Without that check, whoever can obtain a GroupInfo that admits external
+    /// joins can remove any member of the group.
+    ///
     /// An application message inspected here is decrypted without being
     /// consumed: its key stays in storage and the same bytes can be processed
     /// (or inspected) again. A successful inspection advances no ratchet —
@@ -2865,6 +2987,7 @@ impl MlsEngine {
         };
         let sender = Some(sender_info(processed.sender())?);
         let epoch = group.epoch().as_u64();
+        let (message_epoch, sender_credential) = message_origin(&processed)?;
 
         let (message_type, application_message, staged_commit_info, proposal_type, proposal_info) =
             match processed.into_content() {
@@ -2922,7 +3045,7 @@ impl MlsEngine {
 
         Ok(ProcessedMessageInspectResult {
             message_type, sender_index, epoch, application_message, staged_commit_info, proposal_type,
-            sender, proposal_info,
+            sender, proposal_info, message_epoch, sender_credential,
         })
     }
 

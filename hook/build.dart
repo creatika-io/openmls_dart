@@ -19,9 +19,10 @@
 /// 3. Dart runtime bundles and loads the asset automatically
 ///
 /// ### Web platform
-/// 1. Hook detects web build (no code_assets config)
-/// 2. Downloads WASM files to `<app_root>/web/pkg/`
-/// 3. FRB loads WASM at runtime from that location
+/// Nothing: a web build asks for no code assets. The WASM module ships in the
+/// package itself, in `wasm/`, declared as a Flutter web asset in its
+/// pubspec.yaml; Flutter bundles it into every web app that depends on the
+/// package and `init()` loads it from there.
 ///
 /// ## For development
 ///
@@ -35,9 +36,6 @@
 /// # A device, a simulator or an emulator → rust/target/<triple>/release/
 /// make build-android ARGS="--target arm64-v8a"
 /// make build-ios ARGS="--target aarch64-apple-ios-sim"
-///
-/// # Web/WASM → rust/target/wasm32/
-/// make build-web
 /// ```
 ///
 /// `.skip_openmls_hook` is an INTERNAL escape used by the Makefile while it
@@ -65,21 +63,8 @@ const _githubRepo = 'creatika-io/openmls_dart';
 /// Rust crate name (used for library filenames and release tags).
 const _crateName = 'openmls_frb';
 
-/// WASM files for web platform.
-const _wasmFiles = ['openmls_frb.js', 'openmls_frb_bg.wasm'];
-
-/// Marker file recording which package version provisioned `web/pkg/`.
-/// Lets the web build hook detect a version upgrade and refresh the WASM
-/// instead of serving a stale copy left behind by a previous version.
-const _wasmVersionMarkerName = '.wasm-version';
-
-/// Sentinel written to the marker when `web/pkg/` came from a local dev build,
-/// so a later switch back to released binaries always forces a refresh.
-const _localWasmMarker = 'local-dev';
-
 /// Name of the stamp `make build` writes beside the host library in
-/// `rust/target/release/`, `make build-web` beside the module in
-/// `rust/target/wasm32/`, and `make build-android`, `make build-ios` and
+/// `rust/target/release/`, and `make build-android`, `make build-ios` and
 /// `make build ARGS="--target <triple>"` beside a cross build in
 /// `rust/target/<triple>/release/`, recording the crate version each was built
 /// from.
@@ -172,16 +157,10 @@ void main(List<String> args) async {
       return;
     }
 
-    // Handle web builds (buildCodeAssets is false for web platform)
+    // A build that asks for no code assets — a web build — has nothing to
+    // do here. The WASM module ships in the package as a Flutter web
+    // asset (`flutter: assets:` in pubspec.yaml).
     if (!input.config.buildCodeAssets) {
-      // Web builds don't produce CodeAssets - they copy WASM files to web/pkg/.
-
-      // Declare rust/Cargo.toml as a dependency so a crate-version bump forces
-      // the hook to re-run (the version-marker check inside then refreshes
-      // web/pkg/). Without this the build system can reuse a cached hook result
-      // and keep serving the previous version's WASM after an upgrade.
-      output.dependencies.add(packageRoot.resolve('rust/Cargo.toml'));
-      await _handleWebBuild(input, output, packageRoot);
       return;
     }
 
@@ -210,10 +189,10 @@ void main(List<String> args) async {
         : null;
     if (localLib != null) {
       // A local build wins over the released one, so it must be shown to
-      // belong to THIS crate version, exactly as the local WASM build must.
-      // Nothing else would notice: a library left over from an earlier crate
-      // loads, and when the way values cross the bridge has moved since, the
-      // calls fail in ways no check names — every error a `TypeError`, say.
+      // belong to THIS crate version. Nothing else would notice: a library
+      // left over from an earlier crate loads, and when the way values cross
+      // the bridge has moved since, the calls fail in ways no check names —
+      // every error a `TypeError`, say.
       final buildDir = Directory.fromUri(localLib.resolve('.'));
       final stamped = readLocalBuildStamp(buildDir);
       if (!localBuildMatchesCrate(stamped: stamped, version: version)) {
@@ -364,344 +343,6 @@ Future<String> _readVersion(Uri packageRoot) async {
   }
 
   return versionMatch.group(1)!.trim();
-}
-
-// =============================================================================
-// Web Build Support
-// =============================================================================
-
-/// Checks if all required WASM files exist in a directory.
-bool _wasmFilesExist(Directory dir) {
-  if (!dir.existsSync()) return false;
-
-  for (final fileName in _wasmFiles) {
-    final file = File('${dir.path}/$fileName');
-    if (!file.existsSync()) return false;
-  }
-  return true;
-}
-
-/// Reads the version marker from a provisioned `web/pkg/` directory.
-///
-/// Returns the recorded version string, or null if the marker is absent or
-/// unreadable (treated as "unknown", forcing a refresh).
-String? _readWasmVersionMarker(Directory webPkgDir) {
-  final file = File('${webPkgDir.path}/$_wasmVersionMarkerName');
-  if (!file.existsSync()) return null;
-  try {
-    return file.readAsStringSync().trim();
-  } catch (_) {
-    return null;
-  }
-}
-
-/// Records which version provisioned `web/pkg/` so a later build can detect an
-/// upgrade and refresh. Best-effort: a write failure must not fail the build —
-/// without the marker the next build simply re-provisions.
-void _writeWasmVersionMarker(Directory webPkgDir, String version) {
-  try {
-    if (!webPkgDir.existsSync()) {
-      webPkgDir.createSync(recursive: true);
-    }
-    File(
-      '${webPkgDir.path}/$_wasmVersionMarkerName',
-    ).writeAsStringSync('$version\n');
-  } catch (_) {
-    // Non-fatal.
-  }
-}
-
-/// Finds local WASM build in the package's rust/target/wasm32 directory.
-///
-/// This enables development mode where developers can use locally built
-/// WASM files instead of downloading from GitHub Releases.
-Directory? _findLocalWasmBuild(Uri packageRoot) {
-  final localDir = Directory.fromUri(
-    packageRoot.resolve('rust/target/wasm32/'),
-  );
-  if (_wasmFilesExist(localDir)) {
-    return localDir;
-  }
-  return null;
-}
-
-/// Handles web builds by downloading WASM files and copying them to the app's web/pkg/ directory.
-///
-/// Flutter web apps need WASM files in the web/pkg/ directory to be accessible at runtime.
-/// This function:
-/// 1. First checks for local WASM build (development mode)
-/// 2. Otherwise downloads WASM files from GitHub Releases to a shared cache
-/// 3. Finds the Flutter app root (the consuming application)
-/// 4. Copies WASM files to `{app_root}/web/pkg/` where Flutter web expects them
-Future<void> _handleWebBuild(
-  BuildInput input,
-  BuildOutputBuilder output,
-  Uri packageRoot,
-) async {
-  // Declare the local WASM build outputs and the web/pkg version marker as
-  // dependencies so a rebuild or a deletion of the local build, or a manual
-  // web/pkg/ wipe (which removes the marker), invalidates a cached hook result
-  // instead of keeping web/pkg/ stale. The local build's files only while they
-  // exist: see existingLocalWasmBuildFiles.
-  output.dependencies.addAll(existingLocalWasmBuildFiles(packageRoot));
-
-  final appRoot = resolveWebAppRoot(
-    definedAppRoot: input.userDefines.path(webAppRootUserDefine),
-    outputDirectoryShared: input.outputDirectoryShared,
-  );
-
-  final webPkgDir = Directory.fromUri(appRoot.resolve('web/pkg/'));
-  output.dependencies.add(webPkgDir.uri.resolve(_wasmVersionMarkerName));
-
-  // Read version from rust/Cargo.toml up front — it keys both the download
-  // cache and the freshness check below.
-  final version = await _readVersion(packageRoot);
-
-  // Check for local WASM build first (development mode) — takes priority
-  // over cached/downloaded files to avoid stale content hash mismatches.
-  final localWasmDir = _findLocalWasmBuild(packageRoot);
-  if (localWasmDir != null) {
-    // A local build wins over the released one, so it must be shown to belong
-    // to THIS crate version. Nothing downstream would notice if it did not:
-    // the marker written below is a sentinel rather than a version, so the
-    // freshness check further down is unreachable on this path, and
-    // `rustContentHash` hashes only the bridged functions' names, which a
-    // release may leave unchanged while replacing the native code behind
-    // them. A stale module would then be served silently, and on the web that
-    // means running an upstream version the rest of the package has already
-    // moved past.
-    final stamped = readLocalBuildStamp(localWasmDir);
-    if (!localBuildMatchesCrate(stamped: stamped, version: version)) {
-      throw HookException(
-        'The local WASM build in ${localWasmDir.path} was produced by '
-        '${stamped == null ? 'an unknown crate version' : 'crate $stamped'}, '
-        'but rust/Cargo.toml is at $version. It takes priority over the '
-        'released module, so serving it would run the wrong code. '
-        'Run `make build-web` to rebuild it, or delete '
-        '${localWasmDir.path} to use the released WASM instead.',
-      );
-    }
-    // Same version, same code only if the dependencies did not move either.
-    final lockUri = packageRoot.resolve('rust/Cargo.lock');
-    final builtLock = readIfPresent(
-      File('${localWasmDir.path}/$localBuildLockName'),
-    );
-    if (!localBuildMatchesLock(
-      built: builtLock,
-      current: readIfPresent(File.fromUri(lockUri)),
-    )) {
-      throw HookException(
-        'The local WASM build in ${localWasmDir.path} was made from '
-        '${builtLock == null ? 'an unrecorded rust/Cargo.lock' : 'another rust/Cargo.lock than the tree has now'}: '
-        'its dependencies may have moved while the crate version stayed at '
-        '$version. It takes priority over the released module, so serving it '
-        'could run the wrong code. Run `make build-web` to rebuild it, or '
-        'delete ${localWasmDir.path} to use the released WASM instead.',
-      );
-    }
-    output.dependencies.add(lockUri);
-    // ignore: avoid_print
-    print('Using local WASM build from ${localWasmDir.path}');
-    await _copyWasmFilesToAppRoot(localWasmDir.uri, webPkgDir);
-    _writeWasmVersionMarker(webPkgDir, _localWasmMarker);
-    return;
-  }
-
-  // Skip only when web/pkg/ already holds THIS version's WASM. Existence alone
-  // is NOT sufficient: a stale web/pkg/ left over from an older package version
-  // carries an outdated FRB wire signature, so `*_with_callbacks` calls would
-  // panic with an argument-count mismatch. The marker forces a refresh on
-  // upgrade (native platforms get this for free via a version-keyed cache).
-  if (_wasmFilesExist(webPkgDir) &&
-      _readWasmVersionMarker(webPkgDir) == version) {
-    // ignore: avoid_print
-    print('WASM files for $version already present in ${webPkgDir.path}');
-    return;
-  }
-
-  final baseUrl =
-      'https://github.com/$_githubRepo/releases/download/$_crateName-$version';
-  // Version-key the download cache (mirrors the native path) so bumping the
-  // package version resolves to a fresh directory and re-downloads instead of
-  // reusing a previous version's archive.
-  final cacheDir = input.outputDirectoryShared.resolve('web/$version/');
-
-  // Download WASM files to cache
-  final archiveFileName = '$_crateName-$version-wasm32.tar.gz';
-  await provisionWasmCache(
-    cacheDir: cacheDir,
-    url: '$baseUrl/$archiveFileName',
-    archiveFileName: archiveFileName,
-    // SECURITY: resolved before the download (fail-closed, see the native path
-    // above). The WASM assets are shipped in a single archive, so one checksum
-    // covers every file extracted from it.
-    expectedChecksum: () =>
-        resolveExpectedChecksum(baseUrl, version, archiveFileName),
-  );
-
-  // Copy WASM files to web/pkg/ and record the version so the next build can
-  // detect an upgrade and refresh instead of serving stale binaries.
-  await _copyWasmFilesToAppRoot(cacheDir, webPkgDir);
-  _writeWasmVersionMarker(webPkgDir, version);
-}
-
-/// User-define naming the Flutter app root that receives `web/pkg/`, for
-/// layouts the parent-directory search cannot see, such as a pub workspace.
-const webAppRootUserDefine = 'web_app_root';
-
-/// The app root from [webAppRootUserDefine], else the parent-directory search.
-Uri resolveWebAppRoot({
-  required Uri? definedAppRoot,
-  required Uri outputDirectoryShared,
-}) {
-  if (definedAppRoot != null) {
-    final definedAppRootDirectory = Directory.fromUri(definedAppRoot);
-    if (!definedAppRootDirectory.existsSync()) {
-      throw HookException(
-        'The `$webAppRootUserDefine` user-define points at '
-        '${definedAppRootDirectory.path}, which does not exist.',
-      );
-    }
-    return definedAppRootDirectory.uri;
-  }
-  final discoveredAppRoot = _findAppRoot(outputDirectoryShared);
-  if (discoveredAppRoot == null) {
-    throw HookException(
-      'Could not find the Flutter app root to place the WASM module in its '
-      'web/pkg/. Set it in the root pubspec.yaml:\n'
-      '  hooks:\n'
-      '    user_defines:\n'
-      '      $_packageName:\n'
-      '        $webAppRootUserDefine: path/to/your/app',
-    );
-  }
-  return discoveredAppRoot;
-}
-
-/// The files of a local WASM build that exist now, for the hook to declare as
-/// its dependencies.
-///
-/// Only those that exist: a hook runner counts a declared file that is missing
-/// as changed. Declaring them all made every web build of a consumer run the
-/// hook again, since the package it gets from pub.dev has no rust/target/.
-/// A local build made after the hook last ran is still seen, because
-/// `make build-web` drops the hook's cached result, as `make build` does.
-List<Uri> existingLocalWasmBuildFiles(Uri packageRoot) => [
-  for (final name in [..._wasmFiles, localBuildStampName, localBuildLockName])
-    packageRoot.resolve('rust/target/wasm32/$name'),
-].where((file) => File.fromUri(file).existsSync()).toList();
-
-/// Makes [cacheDir] hold every one of [files] from the archive at [url],
-/// unless it already holds them all, complete.
-///
-/// Complete means the completeness marker is there: it is written only after a
-/// verified extraction. Nothing in an entry without it is reused, a file that
-/// exists included, since an interrupted extraction can leave a truncated one.
-/// Downloading only the files that were missing kept such a file: it went to
-/// web/pkg/ under this version's marker and was never replaced. The native
-/// path re-provisions an incomplete entry the same way.
-///
-/// [expectedChecksum] is asked only when there is something to download, so a
-/// complete cache re-provisions web/pkg/ offline, after a manual wipe of it.
-Future<void> provisionWasmCache({
-  required Uri cacheDir,
-  required String url,
-  required String archiveFileName,
-  required Future<String> Function() expectedChecksum,
-  List<String> files = _wasmFiles,
-}) async {
-  bool present(String file) =>
-      File.fromUri(cacheDir.resolve(file)).existsSync();
-  if (_isCacheComplete(cacheDir) && files.every(present)) return;
-
-  await _downloadAndExtract(
-    url,
-    cacheDir,
-    archiveFileName,
-    files.first,
-    expectedChecksum: await expectedChecksum(),
-  );
-  for (final file in files) {
-    if (!present(file)) {
-      throw HookException('Failed to download WASM file: $file');
-    }
-  }
-}
-
-/// Finds the Flutter application root by searching parent directories from shared output.
-///
-/// Uses the shared output directory as starting point and looks for a pubspec.yaml
-/// with a web/ directory, indicating this is a Flutter web application.
-/// Additionally verifies the pubspec.yaml depends on this package to avoid
-/// finding unrelated projects.
-/// Returns null if no Flutter app root is found.
-Uri? _findAppRoot(Uri sharedOutputDir) {
-  var dir = Directory.fromUri(sharedOutputDir);
-
-  // Limit search depth to avoid infinite loops
-  for (var i = 0; i < 10; i++) {
-    final parent = dir.parent;
-    if (parent.path == dir.path) {
-      // Reached filesystem root
-      break;
-    }
-    dir = parent;
-
-    final pubspec = File('${dir.path}/pubspec.yaml');
-    if (pubspec.existsSync()) {
-      final webDir = Directory('${dir.path}/web');
-      if (webDir.existsSync()) {
-        // Verify this pubspec depends on our package
-        if (_pubspecDependsOnPackage(pubspec)) {
-          return dir.uri;
-        }
-      }
-    }
-  }
-
-  return null;
-}
-
-/// Checks if a pubspec.yaml file depends on this package.
-///
-/// Returns true if the pubspec has this package as a dependency (regular, dev, or path).
-bool _pubspecDependsOnPackage(File pubspec) {
-  try {
-    final content = pubspec.readAsStringSync();
-
-    // Look for package name in dependencies section
-    // Handles: package_name:, "package_name":, 'package_name':
-    final packagePattern = RegExp(
-      '^\\s*["\']?$_packageName["\']?\\s*:',
-      multiLine: true,
-    );
-
-    return packagePattern.hasMatch(content);
-  } catch (e) {
-    // If we can't read the file, assume it doesn't depend on us
-    return false;
-  }
-}
-
-/// Copies WASM files from cache to the app's web/pkg/ directory.
-Future<void> _copyWasmFilesToAppRoot(Uri cacheDir, Directory webPkgDir) async {
-  // Create web/pkg/ directory if it doesn't exist
-  if (!webPkgDir.existsSync()) {
-    await webPkgDir.create(recursive: true);
-  }
-
-  // Copy each WASM file, always overwriting. The caller only reaches this
-  // point after deciding web/pkg/ needs (re)provisioning, so an mtime-based
-  // skip here would wrongly keep a stale copy — e.g. on a version downgrade
-  // where the fresh source is older than the leftover destination.
-  for (final fileName in _wasmFiles) {
-    final sourceFile = File.fromUri(cacheDir.resolve(fileName));
-    final destFile = File('${webPkgDir.path}/$fileName');
-
-    if (sourceFile.existsSync()) {
-      await sourceFile.copy(destFile.path);
-    }
-  }
 }
 
 // =============================================================================
@@ -927,23 +568,26 @@ Future<void> _downloadAndExtract(
   String archiveFileName,
   String libFileName, {
   required String expectedChecksum,
+  List<Duration> delays = downloadRetryDelays,
 }) async {
   final outDir = Directory.fromUri(outputDir);
   await outDir.create(recursive: true);
 
+  // The completeness marker goes first, before anything in the entry is
+  // replaced. An entry that had it and lost a file is downloaded again, and an
+  // interruption from here on would otherwise leave a cut-short file under a
+  // marker that vouches for it: the next build would take it as it is.
+  _unmarkCacheComplete(outputDir);
+
   final archiveFile = File('${outDir.path}/$archiveFileName');
 
   // Download with retry
-  await downloadWithRetry(url, archiveFile);
+  await downloadWithRetry(url, archiveFile, delays: delays);
 
   await _verifyChecksum(archiveFile, expectedChecksum, archiveFileName);
 
-  // Extract based on format
-  if (url.endsWith('.zip')) {
-    await _extractZip(archiveFile, outDir);
-  } else {
-    await _extractTarGz(archiveFile, outDir);
-  }
+  // Every release archive is a .tar.gz, Windows' included.
+  await _extractTarGz(archiveFile, outDir);
 
   // Clean up archive
   if (archiveFile.existsSync()) {
@@ -981,11 +625,21 @@ void _markCacheComplete(Uri cacheDir) {
   }
 }
 
+/// Takes the completeness marker off [cacheDir] before its files are
+/// replaced. Unlike writing it, this does not fail quietly: a marker left in
+/// place would vouch for whatever an interrupted download leaves behind.
+void _unmarkCacheComplete(Uri cacheDir) {
+  final marker = File.fromUri(cacheDir.resolve(_cacheCompleteMarker));
+  if (marker.existsSync()) marker.deleteSync();
+}
+
 /// How long the hook pauses before each retry of a download, in order: it
 /// tries once, then once after each of these, with a minute of pauses in all.
 /// A runner's DNS has been seen failing for longer than the six seconds three
-/// tries used to span. Only a network failure and a 5xx or 429 answer are
-/// retried; a 404, any other answer, and a failure to write the file are not.
+/// tries used to span. Only a network failure, a server that stopped sending
+/// ([downloadStallTimeout]) and a 5xx or 429 answer are retried; a 404, any
+/// other answer, a certificate this machine does not trust and a failure to
+/// write the file are not.
 const downloadRetryDelays = [
   Duration(seconds: 2),
   Duration(seconds: 4),
@@ -997,6 +651,39 @@ const downloadRetryDelays = [
 /// How long one attempt waits to connect. Without it the operating system's own
 /// limit applies, over a minute on macOS and two on Linux, for each attempt.
 const _connectionTimeout = Duration(seconds: 20);
+
+/// How long one attempt waits for the server's answer once connected, and then
+/// for each piece of the file. The connection timeout above covers the connect
+/// alone: a server that accepted the connection and then sent nothing, or
+/// stopped halfway through the file, held the build until someone killed it.
+/// A stall is tried again like any network failure, so with every attempt
+/// stalling the build now gives up after some minutes rather than never.
+const downloadStallTimeout = Duration(seconds: 60);
+
+/// Whether [error] says the server's TLS certificate is not one this machine
+/// trusts. Dart 3.10.3 reports it as a `HandshakeException` whose OS error
+/// reads `CERTIFICATE_VERIFY_FAILED` (measured against a self-signed server).
+/// Another try meets the same certificate, so it is not retried. Pure;
+/// exposed for testing.
+bool isCertificateFailure(Object error) =>
+    error is HandshakeException &&
+    error.toString().contains('CERTIFICATE_VERIFY_FAILED');
+
+/// Reads the rest of [response], whose status has already decided what comes
+/// next, and gives up on it after a [stall]: a server that sends a 503's
+/// headers and then nothing would otherwise hold the build here, as it did
+/// before every read had a limit. Whatever the body does is ignored.
+Future<void> _discard(HttpClientResponse response, Duration stall) =>
+    response.timeout(stall).drain<void>().catchError((Object _) {});
+
+/// What to tell a user whose machine does not trust the certificate [url]'s
+/// host showed, [error].
+String _certificateAdvice(String url, Object error) =>
+    'The certificate ${Uri.parse(url).host} showed is not one this machine '
+    'trusts: $error\nSomething between this machine and GitHub may be '
+    'answering in its place with a certificate of its own, such as a proxy, or '
+    "this machine's certificate store or clock may be wrong. Another try would "
+    'meet the same certificate, so the build stops here.';
 
 /// What [delays] add up to, for the message when every attempt failed.
 String _retriesSpent(List<Duration> delays) {
@@ -1012,25 +699,33 @@ const _networkAdvice =
 
 /// Downloads [url] to [outputFile], trying again after each of [delays].
 ///
-/// Public for its tests, which pass no delays.
+/// Public for its tests, which pass no delays and a short [stall].
 Future<void> downloadWithRetry(
   String url,
   File outputFile, {
   List<Duration> delays = downloadRetryDelays,
+  Duration stall = downloadStallTimeout,
 }) async {
   final client = HttpClient()..connectionTimeout = _connectionTimeout;
-  Exception? lastError;
+  Object? lastError;
   final attempts = delays.length + 1;
 
   try {
     for (var attempt = 1; attempt <= attempts; attempt++) {
       try {
         final request = await client.getUrl(Uri.parse(url));
-        final response = await request.close();
+        final response = await request.close().timeout(stall);
 
         if (response.statusCode == 200) {
           final sink = outputFile.openWrite();
-          await response.pipe(sink);
+          try {
+            await response.timeout(stall).pipe(sink);
+          } catch (_) {
+            // `pipe` closes the file only when the body ends. Closed here too,
+            // before the next attempt opens it again.
+            await sink.close().catchError((Object _) {});
+            rethrow;
+          }
           return;
         } else if (response.statusCode == 404) {
           throw HookException(
@@ -1041,7 +736,7 @@ Future<void> downloadWithRetry(
           // Transient server-side/rate-limit response — let the retry loop
           // below handle it (plain Exception is caught and retried; a
           // HookException would be rethrown immediately and skip the retries).
-          await response.drain<void>();
+          await _discard(response, stall);
           throw Exception('Transient HTTP ${response.statusCode} from $url');
         } else {
           throw HookException(
@@ -1054,14 +749,19 @@ Future<void> downloadWithRetry(
         // This machine's, not the network's: another try cannot help.
         throw HookException('Could not write ${outputFile.path}: $e');
       } catch (e) {
-        lastError = e is Exception ? e : Exception(e.toString());
+        if (isCertificateFailure(e)) {
+          throw HookException(_certificateAdvice(url, e));
+        }
+        lastError = e;
         if (attempt < attempts) {
           await Future<void>.delayed(delays[attempt - 1]);
         }
       }
     }
   } finally {
-    client.close();
+    // `force`: a connection a stalled server still holds would otherwise keep
+    // the hook's process alive after the download was given up on.
+    client.close(force: true);
   }
 
   throw HookException(
@@ -1083,34 +783,6 @@ Future<void> _extractTarGz(File archive, Directory outDir) async {
   }
 }
 
-/// Extracts a zip archive.
-Future<void> _extractZip(File archive, Directory outDir) async {
-  ProcessResult result;
-
-  if (Platform.isWindows) {
-    result = await Process.run('powershell', [
-      '-Command',
-      'Expand-Archive',
-      '-Path',
-      archive.path,
-      '-DestinationPath',
-      outDir.path,
-      '-Force',
-    ]);
-  } else {
-    result = await Process.run('unzip', [
-      '-o',
-      archive.path,
-      '-d',
-      outDir.path,
-    ]);
-  }
-
-  if (result.exitCode != 0) {
-    throw HookException('Failed to extract zip archive: ${result.stderr}');
-  }
-}
-
 /// Resolves the expected SHA256 for [archiveFileName] from the release's
 /// checksums file.
 ///
@@ -1119,16 +791,17 @@ Future<void> _extractZip(File archive, Directory outDir) async {
 /// used. There is no override. The hook downloads only the release of its own
 /// crate version, and every such release publishes the file.
 ///
-/// Public for its tests, which pass no [delays].
+/// Public for its tests, which pass no [delays] and a short [stall].
 Future<String> resolveExpectedChecksum(
   String baseUrl,
   String version,
   String archiveFileName, {
   List<Duration> delays = downloadRetryDelays,
+  Duration stall = downloadStallTimeout,
 }) async {
   Map<String, String> checksums;
   try {
-    checksums = await _downloadChecksums(baseUrl, version, delays);
+    checksums = await _downloadChecksums(baseUrl, version, delays, stall);
   } catch (e) {
     throw HookException(
       'Refusing to use an unverified native library: could not download the '
@@ -1159,6 +832,7 @@ Future<Map<String, String>> _downloadChecksums(
   String baseUrl,
   String version,
   List<Duration> delays,
+  Duration stall,
 ) async {
   final checksumsUrl = '$baseUrl/$_crateName-$version-checksums.sha256';
   final client = HttpClient()..connectionTimeout = _connectionTimeout;
@@ -1169,10 +843,11 @@ Future<Map<String, String>> _downloadChecksums(
     for (var attempt = 1; attempt <= attempts; attempt++) {
       try {
         final request = await client.getUrl(Uri.parse(checksumsUrl));
-        final response = await request.close();
+        final response = await request.close().timeout(stall);
 
         if (response.statusCode == 200) {
           final content = await response
+              .timeout(stall)
               .transform(systemEncoding.decoder)
               .join();
           final checksums = _parseChecksums(content);
@@ -1188,7 +863,7 @@ Future<Map<String, String>> _downloadChecksums(
           return checksums;
         }
 
-        await response.drain<void>();
+        await _discard(response, stall);
         // 5xx/429 are transient — fall through to retry. Other codes (404, 4xx)
         // are permanent, so fail fast without burning retries.
         if (response.statusCode < 500 && response.statusCode != 429) {
@@ -1201,6 +876,9 @@ Future<Map<String, String>> _downloadChecksums(
       } on HookException {
         rethrow;
       } catch (e) {
+        if (isCertificateFailure(e)) {
+          throw HookException(_certificateAdvice(checksumsUrl, e));
+        }
         lastError = e;
       }
 
@@ -1209,7 +887,8 @@ Future<Map<String, String>> _downloadChecksums(
       }
     }
   } finally {
-    client.close();
+    // `force`, for the reason [downloadWithRetry] gives.
+    client.close(force: true);
   }
 
   throw HookException(

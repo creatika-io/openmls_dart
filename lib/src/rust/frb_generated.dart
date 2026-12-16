@@ -76,7 +76,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
         stem: 'openmls_frb',
         ioDirectory: 'rust/target/release/',
         webPrefix: 'pkg/',
-        wasmBindgenName: 'wasm_bindgen',
+        wasmBindgenName: 'openmls_frb_wasm_bindgen',
       );
 }
 
@@ -1624,8 +1624,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ProcessedMessageResult dco_decode_processed_message_result(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = dcoDecodeList(raw);
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return ProcessedMessageResult(
       messageType: dco_decode_processed_message_type(arr[0]),
       senderIndex: dco_decode_opt_box_autoadd_u_32(arr[1]),
@@ -1634,6 +1634,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       hasStagedCommit: dco_decode_bool(arr[4]),
       hasProposal: dco_decode_bool(arr[5]),
       proposalType: dco_decode_opt_box_autoadd_mls_proposal_type(arr[6]),
+      messageEpoch: dco_decode_opt_box_autoadd_u_64(arr[7]),
+      senderCredential: dco_decode_opt_list_prim_u_8_strict(arr[8]),
     );
   }
 
@@ -2193,6 +2195,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_proposalType = sse_decode_opt_box_autoadd_mls_proposal_type(
       deserializer,
     );
+    var var_messageEpoch = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_senderCredential = sse_decode_opt_list_prim_u_8_strict(
+      deserializer,
+    );
     return ProcessedMessageResult(
       messageType: var_messageType,
       senderIndex: var_senderIndex,
@@ -2201,6 +2207,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       hasStagedCommit: var_hasStagedCommit,
       hasProposal: var_hasProposal,
       proposalType: var_proposalType,
+      messageEpoch: var_messageEpoch,
+      senderCredential: var_senderCredential,
     );
   }
 
@@ -2892,6 +2900,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.hasStagedCommit, serializer);
     sse_encode_bool(self.hasProposal, serializer);
     sse_encode_opt_box_autoadd_mls_proposal_type(self.proposalType, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.messageEpoch, serializer);
+    sse_encode_opt_list_prim_u_8_strict(self.senderCredential, serializer);
   }
 
   @protected
@@ -3093,6 +3103,10 @@ class MlsEngineImpl extends RustOpaque implements MlsEngine {
   /// engine cannot tell a later epoch of the stored group from another group
   /// under the same ID: replace only from a GroupInfo whose source the
   /// application trusts to speak for that group.
+  ///
+  /// As there, the group is stored as joined before the delivery service has
+  /// accepted the commit: if it does not, join again from a GroupInfo of the
+  /// group's current epoch with `replaceStoredGroup: true`.
   Future<ExternalJoinResult> joinGroupExternalCommitV2({
     required MlsGroupConfig config,
     required List<int> groupInfoBytes,

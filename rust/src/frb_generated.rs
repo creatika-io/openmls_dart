@@ -1623,6 +1623,8 @@ impl SseDecode for crate::api::engine::ProcessedMessageResult {
         let mut var_hasProposal = <bool>::sse_decode(deserializer);
         let mut var_proposalType =
             <Option<crate::api::types::MlsProposalType>>::sse_decode(deserializer);
+        let mut var_messageEpoch = <Option<u64>>::sse_decode(deserializer);
+        let mut var_senderCredential = <Option<Vec<u8>>>::sse_decode(deserializer);
         return crate::api::engine::ProcessedMessageResult {
             message_type: var_messageType,
             sender_index: var_senderIndex,
@@ -1631,6 +1633,8 @@ impl SseDecode for crate::api::engine::ProcessedMessageResult {
             has_staged_commit: var_hasStagedCommit,
             has_proposal: var_hasProposal,
             proposal_type: var_proposalType,
+            message_epoch: var_messageEpoch,
+            sender_credential: var_senderCredential,
         };
     }
 }
@@ -2042,6 +2046,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::engine::ProcessedMessageResul
             self.has_staged_commit.into_into_dart().into_dart(),
             self.has_proposal.into_into_dart().into_dart(),
             self.proposal_type.into_into_dart().into_dart(),
+            self.message_epoch.into_into_dart().into_dart(),
+            self.sender_credential.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -2452,6 +2458,8 @@ impl SseEncode for crate::api::engine::ProcessedMessageResult {
         <bool>::sse_encode(self.has_staged_commit, serializer);
         <bool>::sse_encode(self.has_proposal, serializer);
         <Option<crate::api::types::MlsProposalType>>::sse_encode(self.proposal_type, serializer);
+        <Option<u64>>::sse_encode(self.message_epoch, serializer);
+        <Option<Vec<u8>>>::sse_encode(self.sender_credential, serializer);
     }
 }
 
@@ -2846,6 +2854,8 @@ mod io {
                 has_staged_commit: self.has_staged_commit.cst_decode(),
                 has_proposal: self.has_proposal.cst_decode(),
                 proposal_type: self.proposal_type.cst_decode(),
+                message_epoch: self.message_epoch.cst_decode(),
+                sender_credential: self.sender_credential.cst_decode(),
             }
         }
     }
@@ -2982,6 +2992,8 @@ mod io {
                 has_staged_commit: Default::default(),
                 has_proposal: Default::default(),
                 proposal_type: core::ptr::null_mut(),
+                message_epoch: core::ptr::null_mut(),
+                sender_credential: core::ptr::null_mut(),
             }
         }
     }
@@ -3599,6 +3611,8 @@ mod io {
         has_staged_commit: bool,
         has_proposal: bool,
         proposal_type: *mut i32,
+        message_epoch: *mut u64,
+        sender_credential: *mut wire_cst_list_prim_u_8_strict,
     }
 }
 #[cfg(not(target_family = "wasm"))]
@@ -3895,8 +3909,8 @@ mod web {
                 .unwrap();
             assert_eq!(
                 self_.length(),
-                7,
-                "Expected 7 elements, got {}",
+                9,
+                "Expected 9 elements, got {}",
                 self_.length()
             );
             crate::api::engine::ProcessedMessageResult {
@@ -3907,6 +3921,8 @@ mod web {
                 has_staged_commit: self_.get(4).cst_decode(),
                 has_proposal: self_.get(5).cst_decode(),
                 proposal_type: self_.get(6).cst_decode(),
+                message_epoch: self_.get(7).cst_decode(),
+                sender_credential: self_.get(8).cst_decode(),
             }
         }
     }
