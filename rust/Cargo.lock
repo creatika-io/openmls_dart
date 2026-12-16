@@ -1856,7 +1856,7 @@ dependencies = [
 
 [[package]]
 name = "openmls_frb"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "flutter_rust_bridge",
  "futures",
