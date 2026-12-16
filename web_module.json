@@ -1,0 +1,8 @@
+{
+  "crate": "openmls_frb",
+  "version": "3.3.0",
+  "sha256": {
+    "openmls_frb.js": "7d80081d19d474c4dc382afe5c2a2d41b206b7eaeabeae76e397281e002e7921",
+    "openmls_frb_bg.wasm": "a2cbce72d74688a645c857e94314fbd902a739f34de416017da01ee1e4b4fdc1"
+  }
+}
