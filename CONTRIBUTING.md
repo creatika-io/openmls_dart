@@ -247,12 +247,14 @@ make build-android ARGS="--target arm64-v8a"    # needs ANDROID_HOME and an NDK
 make test-example ARGS="-d <emulator id>"
 
 make build-web && make test-example-web CHROMEDRIVER=/path/to/chromedriver
+make restore-web    # build-web installs over the committed wasm/; never commit it
 ```
 
 **A new function in `rust/src/api/` needs a test there too.** Add it under
 `capabilities/`, with `capability(...)` rather than `test(...)`.
 `make coverage-example ARGS="-d <device>"` measures every bridged function from the
-running app and fails on one nothing called, and CI runs it on every pull request.
+running app and fails on one nothing called, and CI runs it on every pull request
+that changes the library, the example or the tooling around them.
 A function the tests are not meant to call goes in
 `scripts/src/example_coverage_policy.dart`, with the reason.
 
@@ -627,6 +629,11 @@ writes, and removes the label. A model is asked only when the generator itself
 fails against the new pin, which is what an upstream change of shape looks like
 from the inside.
 
+The repair does not wait for its schedule when an update breaks the build: the
+update workflow's `repair-on-red` job waits for the new pull request's Tests
+run, re-runs its failed jobs once if the first attempt is red, and dispatches
+`repair-build.yml` when it stays red.
+
 When a model is asked, one question decides the outcome: **is the value the
 adaptation needs available in scope, or does it exist only at the caller?**
 Available — a rename, a moved path, a narrowed type — and the agent repairs it
@@ -641,11 +648,12 @@ Whether the API moved is **measured** from the generated bindings rather than
 taken from the agent's own account of it; a disagreement between the two is
 reported on the pull request rather than resolved quietly.
 
-Three labels carry state here, and one of them is a contract:
+Four labels carry state here, and one of them is a contract:
 
 | label | meaning |
 |---|---|
 | `codegen-failed` | the bindings do not correspond to this branch's pin. A required check refuses the pull request while it is present, and this workflow is the only thing that removes it. |
+| `compile-failed` | the update workflow's `make rust-check` failed against the new pin before the pull request opened. Older update pull requests stay open while it stands; an agent's commit removes it. |
 | `agent-repaired` | an agent has committed to this branch. |
 | `needs-decision` | the repair widened the public API. Waiting on a person, not on more work. |
 
@@ -668,14 +676,19 @@ over one unchanged diff here produced three different lists.
 
 The publish workflow uses OIDC authentication to publish to pub.dev without tokens. This requires a one-time setup.
 
-**On pub.dev:**
+**On pub.dev** — automated publishing covers a package that is already there, so
+publish the first version by hand: `make publish-dry-run`, then
+`fvm dart pub publish` (`make publish` refuses to publish from a machine).
 
-1. Go to https://pub.dev and sign in
-2. Navigate to your publisher page (or create one)
-3. Go to **Admin** → **Automated publishing**
-4. Click **Enable automated publishing**
-5. Add your GitHub repository: `djx-y-z/openmls_dart`
-6. Set **Publishing from**: **GitHub Actions with tag** → tag pattern: `v*`
+1. Open the package's **Admin** tab, `https://pub.dev/packages/openmls/admin`
+2. Under **Automated publishing**, click **Enable publishing from GitHub Actions**
+3. **Repository**: `djx-y-z/openmls_dart`
+4. **Tag pattern**: `v{{version}}` — pub.dev refuses a pattern without
+   `{{version}}`, and takes a version only from the tag it names
+5. Check **Require GitHub Actions environment** and name it `pub.dev`. Without it
+   pub.dev takes a publish from any workflow that runs on that tag, and the
+   environment below gates only the job that names it.
+6. Click **Update**
 
 See [dart.dev/tools/pub/automated-publishing](https://dart.dev/tools/pub/automated-publishing) for details.
 
@@ -688,7 +701,7 @@ See [dart.dev/tools/pub/automated-publishing](https://dart.dev/tools/pub/automat
    - Uncheck **Allow administrators to bypass configured protection rules**
 4. Click **Save protection rules**
 
-> The `pub.dev` environment is required by the publish workflow. Protection rules ensure that every publish requires manual approval, preventing accidental releases.
+> The `pub.dev` environment is required by the publish workflow. Its protection rules make the publish job wait for manual approval, preventing accidental releases.
 
 ## Third-party notices
 
@@ -791,9 +804,12 @@ are versioned and released separately.
    Verifies the stage-1 `openmls_frb-<crate>` release exists, validates with
    a publish dry-run (on the clean, pre-bump tree), bumps `pubspec.yaml`,
    finalizes the CHANGELOG (`[Unreleased]` → `[X.Y.Z]` + compare links; no empty
-   `[Unreleased]` is left behind — the next unreleased change recreates it), then
-   creates a **signed** commit + tag `vX.Y.Z` and pushes. `publish.yml` publishes
-   to pub.dev.
+   `[Unreleased]` is left behind — the next unreleased change recreates it),
+   installs the web module the native build released for the crate version
+   (`make fetch-web`: checksum and build attestation verified) with its
+   `web_module.json`, then creates a **signed** commit + tag `vX.Y.Z` and pushes.
+   `publish.yml` publishes to pub.dev, after checking the tagged module
+   against the release again.
 
    > **Do not delete the footer `[Unreleased]:` compare link** even when no
    > `## [Unreleased]` heading is present between releases — it is load-bearing
@@ -812,8 +828,10 @@ exist before you tag the pub.dev release.
 ## Repository rulesets & tag protection
 
 This repository should be guarded by GitHub **repository rulesets** and a
-required-reviewer **environment**, so the native/crypto library's releases can't
-be published without the right people and review:
+required-reviewer **environment**, so that a release of the native/crypto
+library takes an Admin's tag and a reviewer's approval to publish. What that
+does not hold against a collaborator with `write` is under *Residual risks* in
+[`.github/rulesets/README.md`](.github/rulesets/README.md):
 
 - **Signed commits** required on every branch except the bots' own —
   `dependabot/**`, `update-openmls-*` and `update-template-v*`, which

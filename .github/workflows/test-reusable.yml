@@ -233,10 +233,29 @@ jobs:
         with:
           packages: platform-tools
 
+      # Up to three tries, each from nothing: an NDK download has come back
+      # broken before (Gradle's, in the integration tests: "Archive is not a ZIP
+      # archive"), and one try was all this step had. The path goes to
+      # GITHUB_ENV first, while a failure still stops the step: without it
+      # cargo-ndk takes the image's own NDK, and nothing after it would notice.
+      # The same step as in `build-openmls.yml`, which a test holds.
       - name: Install NDK
+        timeout-minutes: 20
         run: |
-          sdkmanager --install "ndk;28.2.13676358"
-          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          set -euo pipefail
+          ndk="$ANDROID_SDK_ROOT/ndk/28.2.13676358"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          # Not -e from here on: a try that fails is what the loop is for.
+          set +e
+          for try in 1 2 3; do
+            sdkmanager --install "ndk;28.2.13676358"
+            [ -f "$ndk/source.properties" ] && exit 0
+            echo "::warning::Not installed in try $try of 3: ndk;28.2.13676358. Its directory and the SDK manager's downloads go, and it starts again."
+            rm -rf "${ndk:?}" "${ANDROID_SDK_ROOT:?}/.temp"
+            [ "$try" = 3 ] || sleep 30
+          done
+          echo "::error::sdkmanager could not install ndk;28.2.13676358 in three tries."
+          exit 1
 
       # ⚠ The cargo-ndk version is pinned here to exactly what
       # `build-openmls.yml` pins, and the two move together: a gate
@@ -353,6 +372,14 @@ jobs:
 
     name: Test (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      attestations: read   # make verify-web-release
+    # Measured in a generated project, over its last 40 runs: 15 minutes at the
+    # most, on Windows with a cold Rust cache, and 13 on Linux. Without a limit of
+    # its own a job gets GitHub's six hours, and a runner whose apt hung on its DNS
+    # held this required check for tens of minutes with nothing to end it sooner.
+    timeout-minutes: 60
     outputs:
       coverage: ${{ steps.coverage.outputs.percentage }}
 
@@ -428,6 +455,28 @@ jobs:
         run: make rust-test ARGS="sqlcipher_crypto_provider_matches_the_platform"
         shell: bash
 
+      # The web's WASM module is committed in wasm/, and a WASM diff cannot be
+      # reviewed. So the files must be what web_module.json records, nothing
+      # may sit beside them, and they must be the module released for the
+      # crate version the manifest names, build attestation included: a pull
+      # request that swaps the module has to change the manifest as well, and
+      # that is text, reviewed like any other. publish.yml also holds that
+      # version to rust/Cargo.toml's.
+      - name: Verify the committed web module
+        if: matrix.name == 'Linux x86_64'
+        # Online (the release, the attestation API, Sigstore's trust root):
+        # three tries, so a passing outage does not fail every pull request.
+        # A module that is not the release fails all three.
+        run: |
+          for attempt in 1 2 3; do
+            make verify-web-release && exit 0
+            [ "$attempt" = 3 ] || sleep 30
+          done
+          exit 1
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       # The Web target is compiled by nothing else in this workflow: `make
       # build` is host-only, so without this step a change that breaks the
       # wasm32 build reaches a release tag before anyone finds out.
@@ -439,6 +488,13 @@ jobs:
       - name: Build WASM
         if: matrix.name == 'Linux x86_64'
         run: make build-web
+        shell: bash
+
+      # `make build-web` installs its module over the committed one; the steps
+      # below measure the package as it is committed.
+      - name: Put the committed web module back
+        if: matrix.name == 'Linux x86_64'
+        run: make restore-web
         shell: bash
 
       # The other half of the lint, and the half `Rust clippy` above
@@ -552,9 +608,15 @@ jobs:
         shell: bash
 
       # Coverage only on Linux x86_64 when enabled
+      #
+      # The runner's apt has gone on for tens of minutes when the runner could not
+      # resolve the Ubuntu mirrors, then failed. Each download now gets three tries
+      # and 30 seconds to connect and to answer (the https mirrors take the http
+      # setting), and the step 10 minutes, where it takes under 20 seconds.
       - name: Install lcov
         if: matrix.coverage == true && inputs.run-coverage
-        run: sudo apt-get install -y lcov
+        timeout-minutes: 10
+        run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install -y lcov
 
       - name: Run tests with coverage
         if: matrix.coverage == true && inputs.run-coverage

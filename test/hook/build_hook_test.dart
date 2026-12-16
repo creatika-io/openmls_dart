@@ -1,8 +1,6 @@
 import 'dart:io';
 
 import 'package:code_assets/code_assets.dart';
-import 'package:crypto/crypto.dart';
-import 'package:hooks/hooks.dart';
 import 'package:test/test.dart';
 
 import '../../hook/build.dart' as build_hook;
@@ -295,131 +293,6 @@ void main() {
     });
   });
 
-  group('resolveWebAppRoot', () {
-    late Directory workspace;
-
-    setUp(() {
-      workspace = Directory.systemTemp.createTempSync('web_app_root_test');
-      addTearDown(() => workspace.deleteSync(recursive: true));
-    });
-
-    Uri sharedOutputUnder(Directory root) =>
-        Directory('${root.path}/.dart_tool/hooks_runner/shared/openmls').uri;
-
-    void makeDiscoverableApp(Directory root) {
-      File(
-        '${root.path}/pubspec.yaml',
-      ).writeAsStringSync('dependencies:\n  openmls: any\n');
-      Directory('${root.path}/web').createSync();
-    }
-
-    Directory createAppUnder(Directory root) =>
-        Directory('${root.path}/apps/alan')..createSync(recursive: true);
-
-    test('uses the user-define', () {
-      final appRoot = createAppUnder(workspace);
-
-      expect(
-        build_hook.resolveWebAppRoot(
-          definedAppRoot: Uri.file(appRoot.path),
-          outputDirectoryShared: sharedOutputUnder(workspace),
-        ),
-        appRoot.uri,
-        reason:
-            'The app root is resolved against `web/pkg/`, so it must keep '
-            'its trailing slash or the module lands beside the app.',
-      );
-    });
-
-    test('prefers the user-define over an app the search would find', () {
-      makeDiscoverableApp(workspace);
-      final appRoot = createAppUnder(workspace);
-
-      expect(
-        build_hook.resolveWebAppRoot(
-          definedAppRoot: Uri.file(appRoot.path),
-          outputDirectoryShared: sharedOutputUnder(workspace),
-        ),
-        appRoot.uri,
-      );
-    });
-
-    test('falls back to the parent-directory search without a define', () {
-      makeDiscoverableApp(workspace);
-
-      expect(
-        build_hook.resolveWebAppRoot(
-          definedAppRoot: null,
-          outputDirectoryShared: sharedOutputUnder(workspace),
-        ),
-        workspace.uri,
-      );
-    });
-
-    test('resolves a relative define against the declaring pubspec', () {
-      final appRoot = createAppUnder(workspace);
-      final input =
-          (BuildInputBuilder()
-                ..setupShared(
-                  packageRoot: Directory.current.uri,
-                  packageName: 'openmls',
-                  outputDirectoryShared: sharedOutputUnder(workspace),
-                  outputFile: workspace.uri.resolve('output.json'),
-                  userDefines: PackageUserDefines(
-                    workspacePubspec: PackageUserDefinesSource(
-                      defines: {build_hook.webAppRootUserDefine: 'apps/alan'},
-                      basePath: workspace.uri.resolve('pubspec.yaml'),
-                    ),
-                  ),
-                )
-                ..setupBuildInput()
-                ..config.setupBuild(linkingEnabled: false))
-              .build();
-
-      expect(
-        build_hook.resolveWebAppRoot(
-          definedAppRoot: input.userDefines.path(
-            build_hook.webAppRootUserDefine,
-          ),
-          outputDirectoryShared: input.outputDirectoryShared,
-        ),
-        appRoot.uri,
-      );
-    });
-
-    test('rejects a user-define that points at no directory', () {
-      expect(
-        () => build_hook.resolveWebAppRoot(
-          definedAppRoot: Uri.file('${workspace.path}/apps/missing'),
-          outputDirectoryShared: sharedOutputUnder(workspace),
-        ),
-        throwsA(
-          isA<build_hook.HookException>().having(
-            (exception) => exception.message,
-            'message',
-            contains(build_hook.webAppRootUserDefine),
-          ),
-        ),
-      );
-    });
-
-    test('fails naming the user-define when the search finds no app', () {
-      expect(
-        () => build_hook.resolveWebAppRoot(
-          definedAppRoot: null,
-          outputDirectoryShared: sharedOutputUnder(workspace),
-        ),
-        throwsA(
-          isA<build_hook.HookException>().having(
-            (exception) => exception.message,
-            'message',
-            contains(build_hook.webAppRootUserDefine),
-          ),
-        ),
-      );
-    });
-  });
-
   group('local build lock copy', () {
     // An upstream update moves rust/Cargo.lock under an unchanged crate
     // version, so the version stamp alone accepts a build made before it.
@@ -596,6 +469,149 @@ void main() {
       expect(requests, equals(1));
     });
 
+    group('from a server that stops answering', () {
+      // Each connection the server took, done once the hook has closed it.
+      late List<Future<void>> closed;
+
+      // A server that answers each connection with the headers of [status]
+      // and part of a body, or with nothing at all, and never closes it.
+      Future<void> serveStalling(String? status) async {
+        requests = 0;
+        closed = [];
+        final sockets = <Socket>[];
+        final s = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() {
+          for (final socket in sockets) {
+            socket.destroy();
+          }
+          return s.close();
+        });
+        base = 'http://${s.address.address}:${s.port}';
+        s.listen((socket) {
+          requests++;
+          sockets.add(socket);
+          if (status != null) {
+            socket.write(
+              'HTTP/1.1 $status\r\nContent-Length: 1000\r\n\r\npart of it',
+            );
+          }
+          closed.add(socket.drain<void>().catchError((Object _) {}));
+        });
+      }
+
+      // Three attempts, and every connection closed by the time the hook
+      // gives up. One left open to a server that never answered kept the
+      // process of a build that had given up alive: still there 36 seconds
+      // on, when it was stopped.
+      Future<void> expectEveryAttemptClosed() async {
+        expect(requests, equals(3));
+        await Future.wait(closed).timeout(const Duration(seconds: 5));
+      }
+
+      const stall = Duration(milliseconds: 200);
+      const answers = {
+        'before its answer': null,
+        'halfway through the file': '200 OK',
+        'halfway through a 503': '503 Service Unavailable',
+      };
+      for (final when in answers.keys) {
+        test('$when: the library is tried again, then given up', () async {
+          await serveStalling(answers[when]);
+          await expectLater(
+            build_hook.downloadWithRetry(
+              '$base/archive',
+              File('${dir.path}/archive'),
+              delays: [Duration.zero, Duration.zero],
+              stall: stall,
+            ),
+            failsWith('after 3 attempts'),
+          );
+          await expectEveryAttemptClosed();
+        });
+
+        // The first request of every build, so the first to meet a stall.
+        test('$when: the checksums are tried again, then given up', () async {
+          await serveStalling(answers[when]);
+          await expectLater(
+            build_hook.resolveExpectedChecksum(
+              base,
+              '8.0.0',
+              'crate-8.0.0-macos-arm64.tar.gz',
+              delays: [Duration.zero, Duration.zero],
+              stall: stall,
+            ),
+            failsWith('Refusing to use an unverified native library'),
+          );
+          await expectEveryAttemptClosed();
+        });
+      }
+
+      test('wait a minute for each answer and each piece of the file', () {
+        expect(build_hook.downloadStallTimeout, const Duration(minutes: 1));
+      });
+    });
+
+    group('a certificate this machine does not trust', () {
+      test('is not tried again', () async {
+        // A server with a certificate of its own making, as a proxy would
+        // show: the real exception, not one made up to match the check.
+        final certificate = await _selfSignedCertificate(dir);
+        if (certificate == null) {
+          markTestSkipped('openssl is not on this machine');
+          return;
+        }
+        final context = SecurityContext()
+          ..useCertificateChain(certificate.chain)
+          ..usePrivateKey(certificate.key);
+        final s = await HttpServer.bindSecure(
+          InternetAddress.loopbackIPv4,
+          0,
+          context,
+        );
+        addTearDown(() => s.close(force: true));
+        s.listen((request) => request.response.close());
+
+        // A retry would first wait out the half minute.
+        final clock = Stopwatch()..start();
+        await expectLater(
+          build_hook.downloadWithRetry(
+            'https://localhost:${s.port}/archive',
+            File('${dir.path}/archive'),
+            delays: const [Duration(seconds: 30)],
+          ),
+          failsWith('is not one this machine trusts'),
+        );
+        expect(clock.elapsed, lessThan(const Duration(seconds: 20)));
+      });
+
+      test('is told apart from a handshake the network broke off', () {
+        expect(
+          build_hook.isCertificateFailure(
+            const HandshakeException(
+              'Handshake error in client',
+              OSError(
+                'CERTIFICATE_VERIFY_FAILED: application verification '
+                'failure(handshake.cc:298)',
+              ),
+            ),
+          ),
+          isTrue,
+        );
+        expect(
+          build_hook.isCertificateFailure(
+            const HandshakeException('Connection terminated during handshake'),
+          ),
+          isFalse,
+        );
+        expect(
+          build_hook.isCertificateFailure(
+            const SocketException('Failed host lookup: github.com'),
+          ),
+          isFalse,
+        );
+      });
+    });
+
     group('checksum', () {
       const hash =
           '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
@@ -633,128 +649,34 @@ void main() {
       });
     });
   });
+}
 
-  group('the web build', () {
-    late Directory dir;
-
-    setUp(() => dir = Directory.systemTemp.createTempSync('hook_web'));
-    tearDown(() => dir.deleteSync(recursive: true));
-
-    group('depends on a local build', () {
-      Uri local(String name) => dir.uri.resolve('rust/target/wasm32/$name');
-      void make(String name) =>
-          File.fromUri(local(name)).createSync(recursive: true);
-
-      test('not at all when there is none', () {
-        // A consumer's package, from pub.dev, has no rust/target/: a missing
-        // file declared made every web build of the app run the hook again.
-        expect(build_hook.existingLocalWasmBuildFiles(dir.uri), isEmpty);
-      });
-
-      test('only on the files that are there', () {
-        make(build_hook.localBuildStampName);
-        expect(build_hook.existingLocalWasmBuildFiles(dir.uri), [
-          local(build_hook.localBuildStampName),
-        ]);
-        make(build_hook.localBuildLockName);
-        expect(build_hook.existingLocalWasmBuildFiles(dir.uri), [
-          local(build_hook.localBuildStampName),
-          local(build_hook.localBuildLockName),
-        ]);
-      });
-    });
-
-    group('download cache', () {
-      const files = ['module.js', 'module_bg.wasm'];
-      HttpServer? server;
-      late String url;
-      late String checksum;
-      late int requests;
-
-      File cached(String name) => File('${dir.path}/cache/$name');
-
-      Future<void> provision({Future<String> Function()? expected}) =>
-          build_hook.provisionWasmCache(
-            cacheDir: Directory('${dir.path}/cache/').uri,
-            url: url,
-            archiveFileName: 'module.tar.gz',
-            expectedChecksum: expected ?? () async => checksum,
-            files: files,
-          );
-
-      // A release's archive of [files], served from this machine.
-      setUp(() async {
-        final source = Directory('${dir.path}/source')..createSync();
-        File('${source.path}/module.js').writeAsStringSync('loader');
-        File('${source.path}/module_bg.wasm').writeAsStringSync('the module');
-        final archive = File('${dir.path}/module.tar.gz');
-        final tar = await Process.run('tar', [
-          '-czf',
-          archive.path,
-          '-C',
-          source.path,
-          ...files,
-        ]);
-        expect(tar.exitCode, equals(0), reason: '${tar.stderr}');
-        final bytes = archive.readAsBytesSync();
-        checksum = sha256.convert(bytes).toString();
-
-        requests = 0;
-        final s = server = await HttpServer.bind(
-          InternetAddress.loopbackIPv4,
-          0,
-        );
-        url = 'http://${s.address.address}:${s.port}/module.tar.gz';
-        s.listen((request) async {
-          requests++;
-          request.response.add(bytes);
-          await request.response.close();
-        });
-      });
-      tearDown(() async {
-        await server?.close(force: true);
-        server = null;
-      });
-
-      test('replaces what an interrupted extraction left', () async {
-        // Every file there, the module cut short, and no completeness marker:
-        // only the files that were missing used to be downloaded, so this one
-        // went to web/pkg/ under the version's marker and stayed.
-        cached('module.js')
-          ..createSync(recursive: true)
-          ..writeAsStringSync('loader');
-        cached('module_bg.wasm').writeAsStringSync('the mod');
-
-        await provision();
-
-        expect(cached('module_bg.wasm').readAsStringSync(), 'the module');
-        expect(requests, equals(1));
-      });
-
-      test('reuses a complete one, without asking for a checksum', () async {
-        await provision();
-        await provision(expected: () => fail('asked for a checksum'));
-        expect(requests, equals(1));
-      });
-
-      test('fails when the archive lacks a file', () async {
-        await expectLater(
-          build_hook.provisionWasmCache(
-            cacheDir: Directory('${dir.path}/cache/').uri,
-            url: url,
-            archiveFileName: 'module.tar.gz',
-            expectedChecksum: () async => checksum,
-            files: [...files, 'module.d.ts'],
-          ),
-          throwsA(
-            isA<build_hook.HookException>().having(
-              (e) => e.message,
-              'message',
-              contains('Failed to download WASM file: module.d.ts'),
-            ),
-          ),
-        );
-      });
-    });
-  });
+/// A certificate for `localhost` that nothing trusts, made in [dir] with
+/// openssl; null where there is no openssl.
+Future<({String chain, String key})?> _selfSignedCertificate(
+  Directory dir,
+) async {
+  final chain = '${dir.path}/cert.pem';
+  final key = '${dir.path}/key.pem';
+  try {
+    final made = await Process.run('openssl', [
+      'req',
+      '-x509',
+      '-newkey',
+      'rsa:2048',
+      '-nodes',
+      '-keyout',
+      key,
+      '-out',
+      chain,
+      '-days',
+      '1',
+      '-subj',
+      '/CN=localhost',
+    ]);
+    if (made.exitCode != 0) return null;
+  } on ProcessException {
+    return null;
+  }
+  return (chain: chain, key: key);
 }

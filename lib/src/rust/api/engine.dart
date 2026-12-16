@@ -8,7 +8,7 @@ import 'config.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'types.dart';
 
-// These functions are ignored because they are not marked as `pub`: `acquire_locks`, `apply_past_epoch_deletion`, `apply_past_epoch_policy`, `build_credential_with_key`, `commit`, `db`, `hex`, `leaf_node_info`, `load_for_external_join`, `load_for_group`, `load_for_welcome`, `load_global`, `load_group`, `load_stored_group`, `max_epochs_to_native`, `member_info`, `native_to_past_epoch_policy`, `new_group_error`, `own_private_message_error`, `proposal_info`, `proposal_type_of`, `sender_info`, `staged_commit_info`, `unix_seconds_to_system_time`, `welcome_error`, `with_cap`
+// These functions are ignored because they are not marked as `pub`: `acquire_locks`, `apply_past_epoch_deletion`, `apply_past_epoch_policy`, `build_credential_with_key`, `commit`, `db`, `hex`, `leaf_node_info`, `load_for_external_join`, `load_for_group`, `load_for_welcome`, `load_global`, `load_group`, `load_stored_group`, `max_epochs_to_native`, `member_info`, `message_origin`, `native_to_past_epoch_policy`, `new_group_error`, `own_private_message_error`, `proposal_info`, `proposal_type_of`, `sender_info`, `staged_commit_info`, `unix_seconds_to_system_time`, `welcome_error`, `with_cap`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AddMembersResult`, `CreateMessageResult`, `GroupConfigurationResult`, `JoinGroupResult`, `KeyPackageLifetime`, `KeyPackageResult`, `LeaveGroupResult`, `LifetimeVerdict`, `OpLocks`, `OpSession`, `PastEpochDeletionPolicyResult`, `ProcessedMessageInspectResult`, `ProposalResult`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `crypto`, `rand`, `storage`
 
@@ -152,6 +152,10 @@ abstract class MlsEngine implements RustOpaqueInterface {
   /// engine cannot tell a later epoch of the stored group from another group
   /// under the same ID: replace only from a GroupInfo whose source the
   /// application trusts to speak for that group.
+  ///
+  /// As there, the group is stored as joined before the delivery service has
+  /// accepted the commit: if it does not, join again from a GroupInfo of the
+  /// group's current epoch with `replaceStoredGroup: true`.
   Future<ExternalJoinResult> joinGroupExternalCommitV2({
     required MlsGroupConfig config,
     required List<int> groupInfoBytes,
@@ -254,12 +258,57 @@ class ExternalJoinResult {
 
 class ProcessedMessageResult {
   final ProcessedMessageType messageType;
+
+  /// The sender's leaf index when a member sent it, **in the epoch the
+  /// message was sent in** (`messageEpoch`), which need not be the group's
+  /// current one. With past epochs kept (`maxPastEpochs` above zero), an
+  /// application message from an earlier epoch is still accepted, and the
+  /// leaf it names may since have been given to another member:
+  /// `groupMemberAt` with this index then returns that other member. Tell
+  /// who sent a message by `senderCredential`, never by looking this index
+  /// up in the current group.
   final int? senderIndex;
+
+  /// The epoch the group was in when the message was processed — for a
+  /// commit, the epoch it was applied to. It is **not** the epoch of an
+  /// application message that arrives from an earlier epoch: that is
+  /// `messageEpoch`.
   final BigInt epoch;
   final Uint8List? applicationMessage;
   final bool hasStagedCommit;
   final bool hasProposal;
   final MlsProposalType? proposalType;
+
+  /// The epoch the message was sent in, as MLS authenticated it. Lower than
+  /// `epoch` for an application message from a past epoch, which the engine
+  /// accepts only while that epoch's secrets are kept (`maxPastEpochs`);
+  /// a commit or a proposal is accepted in the current epoch alone. Always
+  /// set by the engine; optional only so code that builds a result itself
+  /// keeps compiling.
+  final BigInt? messageEpoch;
+
+  /// The credential the message's signature was verified under,
+  /// serialized. Where it comes from depends on who sent the message, which
+  /// `processMessageWithInspect` and `inspectMessage` report as `sender`:
+  /// - a member: the credential in that member's leaf **in the group of
+  ///   `messageEpoch`**. A member removed since then is still named here by
+  ///   its own credential, whoever holds its leaf now;
+  /// - an external sender: its entry in that epoch's `ExternalSenders`;
+  /// - a new member joining by an external commit: the credential the
+  ///   commit itself carries. Nothing but the commit vouches for it.
+  ///
+  /// For a commit it is the committer's credential before the commit, which
+  /// a commit that changes the committer's credential replaces.
+  ///
+  /// What this does **not** say: that the sender is a member now — a
+  /// message from a past epoch is accepted from a member since removed;
+  /// that the credential belongs to one member only — MLS keeps signature
+  /// keys unique, not credentials; or that it names who it claims to, which
+  /// is for the application to check against its own source of trust.
+  ///
+  /// Always set by the engine; optional only so code that builds a result
+  /// itself keeps compiling.
+  final Uint8List? senderCredential;
 
   const ProcessedMessageResult({
     required this.messageType,
@@ -269,6 +318,8 @@ class ProcessedMessageResult {
     required this.hasStagedCommit,
     required this.hasProposal,
     this.proposalType,
+    this.messageEpoch,
+    this.senderCredential,
   });
 
   @override
@@ -279,7 +330,9 @@ class ProcessedMessageResult {
       applicationMessage.hashCode ^
       hasStagedCommit.hashCode ^
       hasProposal.hashCode ^
-      proposalType.hashCode;
+      proposalType.hashCode ^
+      messageEpoch.hashCode ^
+      senderCredential.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -292,5 +345,7 @@ class ProcessedMessageResult {
           applicationMessage == other.applicationMessage &&
           hasStagedCommit == other.hasStagedCommit &&
           hasProposal == other.hasProposal &&
-          proposalType == other.proposalType;
+          proposalType == other.proposalType &&
+          messageEpoch == other.messageEpoch &&
+          senderCredential == other.senderCredential;
 }

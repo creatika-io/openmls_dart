@@ -60,6 +60,13 @@ Future<void> releaseFrb({
         ? "Only this release's own files are modified, so an earlier run was "
               'probably interrupted before its commit. Discard it with: '
               "git restore --staged --worktree ${releaseFiles.join(' ')}"
+        : onlyTheseFilesDirty(status, const [
+            'wasm/openmls_frb.js',
+            'wasm/openmls_frb_bg.wasm',
+          ], untracked: true)
+        ? 'Only the web module in wasm/ is modified: a local build (make '
+              'build-web), which is never committed. Put the committed one '
+              'back with: make restore-web'
         : 'Commit or stash changes first.';
     throw Exception('Working tree is not clean. $hint');
   }
@@ -158,7 +165,7 @@ Future<void> releaseFrb({
     logStep('Syncing rust/Cargo.lock crate version...');
     _bumpCargoLockVersion(packageDir, getCrateName(), version);
 
-    logStep('Stamping openmls_frb highlight into CHANGELOG [Unreleased]...');
+    logStep('Stamping ${getCrateName()} highlight into CHANGELOG...');
     _stampFrbHighlight(packageDir, version);
 
     logStep('Changes to be committed:');

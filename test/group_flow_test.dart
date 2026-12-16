@@ -296,6 +296,27 @@ void main() {
     expect(await exportSecret(bob), equals(secret));
   });
 
+  test(
+    'processMessage names the epoch a commit was sent in and its sender',
+    () async {
+      await aliceCreatesAndBobJoins();
+      final committed = await bob.flexibleCommit(
+        groupIdBytes: _groupId,
+        signerBytes: bobId.signerBytes,
+        options: _commitOptions(forceSelfUpdate: true),
+      );
+      await bob.mergePendingCommit(groupIdBytes: _groupId);
+
+      final processed = await alice.processMessage(
+        groupIdBytes: _groupId,
+        messageBytes: committed.commit,
+      );
+
+      expect(processed.messageEpoch, BigInt.one);
+      expect(processed.senderCredential, equals(bobId.serializedCredential));
+    },
+  );
+
   test('a removed member learns from the commit that it left', () async {
     await aliceCreatesAndBobJoins();
     final members = await alice.groupMembers(groupIdBytes: _groupId);

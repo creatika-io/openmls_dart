@@ -814,6 +814,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     wireObj.proposal_type = cst_encode_opt_box_autoadd_mls_proposal_type(
       apiObj.proposalType,
     );
+    wireObj.message_epoch = cst_encode_opt_box_autoadd_u_64(
+      apiObj.messageEpoch,
+    );
+    wireObj.sender_credential = cst_encode_opt_list_prim_u_8_strict(
+      apiObj.senderCredential,
+    );
   }
 
   @protected
@@ -2449,4 +2455,8 @@ final class wire_cst_processed_message_result extends ffi.Struct {
   external bool has_proposal;
 
   external ffi.Pointer<ffi.Int32> proposal_type;
+
+  external ffi.Pointer<ffi.Uint64> message_epoch;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> sender_credential;
 }
