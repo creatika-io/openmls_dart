@@ -14,14 +14,12 @@
   FRB stays at 2.14.0-beta.2, default ciphersuite 0x0001, SQLCipher on
   CommonCrypto on Apple, and package 3.2.1 and native crate 3.2.0 remain
   unchanged. See the upstream 4.2.0 and 4.1.0 entries below for details.
-- **No web module is committed until the fork releases one** — upstream's
-  committed module (crate 2.6.1, the whole API, FRB 2.13) is not this fork's
-  build and does not fit its bindings, so it is left out: `wasm/` holds only
-  `.gitkeep`, and there is no `web_module.json`. Until then a web app that
-  depends on this package gets no module, and `init()` fails naming the URL
-  it could not load; `make build-web` builds one for a checkout. After the
-  next crate release from `creatika-io/openmls_dart`, `make fetch-web`
-  installs that release's attested module with its manifest.
+- **The committed web module is the fork's own** — upstream's committed
+  module (crate 2.6.1, the whole API, FRB 2.13) is not this fork's build and
+  does not fit its bindings, so it is left out. `wasm/` holds the module of
+  crate 3.3.0, which `make fetch-web` installed from the
+  `creatika-io/openmls_dart` release with its checksum and build attestation
+  verified, recorded in `web_module.json`.
 - **`processMessage` reports `messageEpoch` and `senderCredential` by
   default** — the two new fields of `ProcessedMessageResult` are in the
   default bindings, which the creatika app uses to tell who sent a message.
