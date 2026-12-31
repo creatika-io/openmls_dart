@@ -9,9 +9,10 @@ make setup-repo-protections
 ```
 
 which reads every `*.json` here, creates it on GitHub (idempotent by ruleset
-name — existing ones are skipped unless `--update`), sets two Actions settings
-(*Actions settings* below) and configures the two release environments,
-`native-build` and `pub.dev` (*The release environments* below).
+name — existing ones are skipped unless `--update`), makes a merged pull request
+delete its branch, turns on Dependabot alerts (*Dependabot alerts* below), sets
+two Actions settings (*Actions settings* below) and configures the two release
+environments, `native-build` and `pub.dev` (*The release environments* below).
 
 Rulesets and environments live **on GitHub**, not in a repo file — GitHub does
 not apply this directory automatically. `make setup-repo-protections` (or the
@@ -26,8 +27,8 @@ releasing, so review before applying. All commands assume the
 The native binaries that every consumer downloads at build time
 (`hook/build.dart` → GitHub Release `openmls_frb-<crate>`) are produced by
 `.github/workflows/build-openmls.yml`, which publishes a release when
-**either** a `openmls_frb-*` tag is pushed **or** it is started manually
-(`workflow_dispatch`). Without protection, any collaborator with `write` could
+**either** a `openmls_frb-*` tag is pushed **or** it is started manually on a
+tag (`workflow_dispatch`). Without protection, any collaborator with `write` could
 push a `openmls_frb-*` / `v*` tag or dispatch the workflow and ship a native
 binary to consumers with no review — a supply-chain risk for a native/crypto
 library. By contrast the pub.dev publish (`publish.yml`) is gated by the `pub.dev`
@@ -149,9 +150,9 @@ A leg that never got a runner is not a flake, and does not count. GitHub cancels
 a job it could not give a runner after about a quarter of an hour ("The job was
 not acquired by Runner of type hosted even after multiple attempts"). It happens
 to macOS arm64 jobs above all, `test / Test (macOS ARM64)` included.
-`rerun-unstarted.yml` runs such a job again by itself, twice at most. It does so
-only when no job of that run failed after it had started and no newer run of
-its branch has replaced it.
+`rerun-unstarted.yml` runs such a job again by itself, five times at most, in a
+release's runs too. It does so only when no job of that run failed after it had
+started and no newer run of its branch has replaced it.
 
 `test / Update Coverage Badge` belongs in neither list — it is skipped on pull
 requests, so it would be satisfied without asserting anything.
@@ -170,6 +171,12 @@ would skip reports each of those contexts as passed. `integration / Package (…
 belongs in neither list: it runs on a release only, so it would be skipped on
 every pull request.
 
+`Browser tests (Firefox)` and `Browser tests (Safari)`, from `web-engines.yml`,
+run the crate's browser tests in the engines `test / Test (Linux x86_64)` does
+not. They are not required, and cannot be while that workflow filters its
+`pull_request` trigger by path: one it leaves out reports nothing, and a required
+context with no report holds the pull request forever.
+
 #### Field notes
 
 The `test / ` prefix is part of the context and comes from the **job id** in
@@ -184,8 +191,8 @@ one that can still report on a pull request whose other jobs never start because
 the file that defines them does not parse.
 
 The three `Cross-compile (Android …)` contexts are the easiest to forget, because
-nothing else in a generated project cross-compiles Android: leaving them out is
-how the gap they were added to close comes back with the ruleset saying CI is
+nothing else in a generated project compiles every Android ABI: leaving them out
+is how the gap they were added to close comes back with the ruleset saying CI is
 required. They also run under `publish.yml`, which calls the same reusable
 workflow — so they sit between "start publishing" and "published", not only on
 pull requests.
@@ -232,12 +239,12 @@ UI edits.
 ### Why Dependabot branches are excluded
 
 **Signing commit** and **Delete branches** target `~ALL` branches, and the former
-has *no* bypass actors — so nothing, not even an admin, may force-push or delete
-a branch. That silently breaks Dependabot: it refreshes an open PR by
-force-pushing a rewritten commit, so `non_fast_forward` makes it impossible for a
-grouped action-bump PR to ever be rebased onto a moved `main` (it comments
-"because the branch … is protected it was unable to do so" and gives up), and
-`deletion` blocks `@dependabot recreate` and post-merge branch cleanup.
+has *no* bypass actors — so nobody, an Admin included, may force-push a branch,
+and only an Admin may delete one. That silently breaks Dependabot: it refreshes
+an open PR by force-pushing a rewritten commit, so `non_fast_forward` makes it
+impossible for a grouped action-bump PR to ever be rebased onto a moved `main`
+(it comments "because the branch … is protected it was unable to do so" and gives
+up), and `deletion` blocks `@dependabot recreate` and post-merge branch cleanup.
 
 Excluding `refs/heads/dependabot/**/*` costs nothing in practice: Dependabot's
 commits carry a valid GitHub signature regardless of the rule, and the branches
@@ -316,7 +323,7 @@ gh api repos/djx-y-z/openmls_dart/rules/branches/update-template-v1.0.0 \
 ```bash
 make setup-repo-protections                   # apply all (skips existing rulesets)
 make setup-repo-protections ARGS="--update"   # overwrite existing rulesets (PUT)
-make setup-repo-protections ARGS="--no-environment"   # rulesets only
+make setup-repo-protections ARGS="--no-environment"   # all but the release environments
 make setup-repo-protections ARGS="--dry-run"   # show what would change; change nothing
 ```
 
@@ -336,14 +343,12 @@ gh api --method PUT repos/djx-y-z/openmls_dart/rulesets/<ID> \
 ```
 
 `--update` sends every file, so compare before overwriting: anything changed in
-the UI and not written back here is lost. `protect-main.json` names one
-parameter that GitHub documents nowhere, neither in its REST description nor in
-its GraphQL schema: `require_extra_approval_for_unattributed_changes`. A payload
-that leaves it out gets `true` — a generated project's live `Protect main branch`
-read `true` after an `--update` from a file without it — so the file says `true`
-and means what GitHub enforces. Others report, and nothing here has measured,
-that with `true` a pull request carrying commits not linked to a GitHub account
-waits for one human approval even when no approval is required.
+the UI and not written back here is lost. A payload that leaves
+`require_extra_approval_for_unattributed_changes` out gets `true` — a generated
+project's live `Protect main branch` read `true` after an `--update` from a file
+without it — so `protect-main.json` says `true` and means what GitHub enforces.
+GitHub describes it as one more approving review for a pull request that Copilot
+opened without a human collaborator, "if a non-zero approval count is required".
 
 **Verify / roll back:**
 
@@ -352,8 +357,9 @@ gh api repos/djx-y-z/openmls_dart/rulesets --jq '.[] | "\(.id)\t\(.name)"'
 gh api --method DELETE repos/djx-y-z/openmls_dart/rulesets/<ID>   # roll back one
 ```
 
-Prefer a dry run? Set `"enforcement": "evaluate"` in a JSON file, apply, watch the
-ruleset "insights", then flip back to `"active"` and re-run with `--update`.
+Prefer a dry run? `make setup-repo-protections ARGS="--dry-run"` prints what it
+would send. GitHub's own trial mode, `"enforcement": "evaluate"`, is only
+available with GitHub Enterprise.
 
 ## Actions settings
 
@@ -381,6 +387,18 @@ The script reads each back after writing it and warns about whatever still
 differs, and `--dry-run` shows both with the exact requests. GitHub can refuse
 them — an organization's policy can fix them for its repositories — and the
 script then warns and goes on: set them at Settings → Actions → General.
+
+## Dependabot alerts
+
+`make setup-repo-protections` turns them on, on every run. GitHub leaves them
+off in a new repository unless its owner has ticked "Automatically enable for
+new repositories" in the account's own settings. While they are off, an advisory
+GitHub holds against a crate or a pub package used here is told to nobody:
+`.github/dependabot.yml` moves versions on a schedule, and its pull requests do
+not say which of them fixes a hole. The actions get no alert either way: GitHub
+makes none for an action pinned by commit, as every one here is. Only people with
+write access see the alerts. By hand: Settings → Advanced Security → "Dependabot
+alerts".
 
 ## The release environments (approval gates)
 
@@ -434,10 +452,11 @@ reported and left in place.
 
 - **`signing-commit.json` bypass (empty by default).** If a GitHub App pushes
   commits (e.g. the `check-openmls-updates.yml` update bot), it needs
-  a bypass entry only when it pushes *unsigned* refs. Find its Integration id and
-  add it to `bypass_actors`:
+  a bypass entry only when it pushes *unsigned* refs. Find its Integration id by
+  the name in the App's URL, `github.com/apps/<slug>`, and add it to
+  `bypass_actors`:
   ```bash
-  gh api repos/djx-y-z/openmls_dart/installations --jq '.installations[].app_id'
+  gh api apps/<slug> --jq .id
   ```
   ```json
   { "actor_id": <APP_ID>, "actor_type": "Integration", "bypass_mode": "always" }

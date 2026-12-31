@@ -678,6 +678,7 @@ fn wire__crate__api__engine__MlsEngine_join_group_external_commit_v2_impl(
     skip_lifetime_validation: impl CstDecode<bool>,
     credential_bytes: impl CstDecode<Option<Vec<u8>>>,
     replace_stored_group: impl CstDecode<Option<bool>>,
+    leaf_node_capabilities: impl CstDecode<Option<crate::api::types::MlsCapabilities>>,
 ) {
     FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::DcoCodec, _, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
@@ -697,6 +698,7 @@ fn wire__crate__api__engine__MlsEngine_join_group_external_commit_v2_impl(
             let api_skip_lifetime_validation = skip_lifetime_validation.cst_decode();
             let api_credential_bytes = credential_bytes.cst_decode();
             let api_replace_stored_group = replace_stored_group.cst_decode();
+            let api_leaf_node_capabilities = leaf_node_capabilities.cst_decode();
             move |context| async move {
                 transform_result_dco::<_, _, String>(
                     (move || async move {
@@ -730,6 +732,7 @@ fn wire__crate__api__engine__MlsEngine_join_group_external_commit_v2_impl(
                                 api_skip_lifetime_validation,
                                 api_credential_bytes,
                                 api_replace_stored_group,
+                                api_leaf_node_capabilities,
                             )
                             .await?;
                         std::result::Result::Ok(output_ok)
@@ -1097,6 +1100,7 @@ impl CstDecode<crate::api::types::MlsCiphersuite> for i32 {
             10 => crate::api::types::MlsCiphersuite::Mls256Mlkem1024Aes256gcmSha512Mldsa87,
             11 => crate::api::types::MlsCiphersuite::Mls256Mlkem1024Aes256gcmSha384Mldsa87,
             12 => crate::api::types::MlsCiphersuite::Mls128Mlkem768Aes256gcmSha384Ed25519,
+            13 => crate::api::types::MlsCiphersuite::Mls256DhkemP384Aes256gcmSha384P384,
             _ => unreachable!("Invalid variant for MlsCiphersuite: {}", self),
         }
     }
@@ -1442,6 +1446,7 @@ impl SseDecode for crate::api::types::MlsCiphersuite {
             10 => crate::api::types::MlsCiphersuite::Mls256Mlkem1024Aes256gcmSha512Mldsa87,
             11 => crate::api::types::MlsCiphersuite::Mls256Mlkem1024Aes256gcmSha384Mldsa87,
             12 => crate::api::types::MlsCiphersuite::Mls128Mlkem768Aes256gcmSha384Ed25519,
+            13 => crate::api::types::MlsCiphersuite::Mls256DhkemP384Aes256gcmSha384P384,
             _ => unreachable!("Invalid variant for MlsCiphersuite: {}", inner),
         };
     }
@@ -1625,6 +1630,7 @@ impl SseDecode for crate::api::engine::ProcessedMessageResult {
             <Option<crate::api::types::MlsProposalType>>::sse_decode(deserializer);
         let mut var_messageEpoch = <Option<u64>>::sse_decode(deserializer);
         let mut var_senderCredential = <Option<Vec<u8>>>::sse_decode(deserializer);
+        let mut var_aad = <Option<Vec<u8>>>::sse_decode(deserializer);
         return crate::api::engine::ProcessedMessageResult {
             message_type: var_messageType,
             sender_index: var_senderIndex,
@@ -1635,6 +1641,7 @@ impl SseDecode for crate::api::engine::ProcessedMessageResult {
             proposal_type: var_proposalType,
             message_epoch: var_messageEpoch,
             sender_credential: var_senderCredential,
+            aad: var_aad,
         };
     }
 }
@@ -1898,6 +1905,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::types::MlsCiphersuite {
             Self::Mls256Mlkem1024Aes256gcmSha512Mldsa87 => 10.into_dart(),
             Self::Mls256Mlkem1024Aes256gcmSha384Mldsa87 => 11.into_dart(),
             Self::Mls128Mlkem768Aes256gcmSha384Ed25519 => 12.into_dart(),
+            Self::Mls256DhkemP384Aes256gcmSha384P384 => 13.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -2048,6 +2056,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::engine::ProcessedMessageResul
             self.proposal_type.into_into_dart().into_dart(),
             self.message_epoch.into_into_dart().into_dart(),
             self.sender_credential.into_into_dart().into_dart(),
+            self.aad.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -2305,6 +2314,7 @@ crate::api::types::MlsCiphersuite::Mls128Mlkem768x25519Chacha20poly1305Sha384Mld
 crate::api::types::MlsCiphersuite::Mls256Mlkem1024Aes256gcmSha512Mldsa87 => { 10 }
 crate::api::types::MlsCiphersuite::Mls256Mlkem1024Aes256gcmSha384Mldsa87 => { 11 }
 crate::api::types::MlsCiphersuite::Mls128Mlkem768Aes256gcmSha384Ed25519 => { 12 }
+crate::api::types::MlsCiphersuite::Mls256DhkemP384Aes256gcmSha384P384 => { 13 }
  _ => { unimplemented!(""); }}, serializer);
     }
 }
@@ -2460,6 +2470,7 @@ impl SseEncode for crate::api::engine::ProcessedMessageResult {
         <Option<crate::api::types::MlsProposalType>>::sse_encode(self.proposal_type, serializer);
         <Option<u64>>::sse_encode(self.message_epoch, serializer);
         <Option<Vec<u8>>>::sse_encode(self.sender_credential, serializer);
+        <Option<Vec<u8>>>::sse_encode(self.aad, serializer);
     }
 }
 
@@ -2856,6 +2867,7 @@ mod io {
                 proposal_type: self.proposal_type.cst_decode(),
                 message_epoch: self.message_epoch.cst_decode(),
                 sender_credential: self.sender_credential.cst_decode(),
+                aad: self.aad.cst_decode(),
             }
         }
     }
@@ -2994,6 +3006,7 @@ mod io {
                 proposal_type: core::ptr::null_mut(),
                 message_epoch: core::ptr::null_mut(),
                 sender_credential: core::ptr::null_mut(),
+                aad: core::ptr::null_mut(),
             }
         }
     }
@@ -3180,6 +3193,7 @@ mod io {
         skip_lifetime_validation: bool,
         credential_bytes: *mut wire_cst_list_prim_u_8_strict,
         replace_stored_group: *mut bool,
+        leaf_node_capabilities: *mut wire_cst_mls_capabilities,
     ) {
         wire__crate__api__engine__MlsEngine_join_group_external_commit_v2_impl(
             port_,
@@ -3194,6 +3208,7 @@ mod io {
             skip_lifetime_validation,
             credential_bytes,
             replace_stored_group,
+            leaf_node_capabilities,
         )
     }
 
@@ -3613,6 +3628,7 @@ mod io {
         proposal_type: *mut i32,
         message_epoch: *mut u64,
         sender_credential: *mut wire_cst_list_prim_u_8_strict,
+        aad: *mut wire_cst_list_prim_u_8_strict,
     }
 }
 #[cfg(not(target_family = "wasm"))]
@@ -3909,8 +3925,8 @@ mod web {
                 .unwrap();
             assert_eq!(
                 self_.length(),
-                9,
-                "Expected 9 elements, got {}",
+                10,
+                "Expected 10 elements, got {}",
                 self_.length()
             );
             crate::api::engine::ProcessedMessageResult {
@@ -3923,6 +3939,7 @@ mod web {
                 proposal_type: self_.get(6).cst_decode(),
                 message_epoch: self_.get(7).cst_decode(),
                 sender_credential: self_.get(8).cst_decode(),
+                aad: self_.get(9).cst_decode(),
             }
         }
     }
@@ -4295,6 +4312,7 @@ mod web {
         skip_lifetime_validation: bool,
         credential_bytes: Option<Box<[u8]>>,
         replace_stored_group: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        leaf_node_capabilities: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
     ) {
         wire__crate__api__engine__MlsEngine_join_group_external_commit_v2_impl(
             port_,
@@ -4309,6 +4327,7 @@ mod web {
             skip_lifetime_validation,
             credential_bytes,
             replace_stored_group,
+            leaf_node_capabilities,
         )
     }
 

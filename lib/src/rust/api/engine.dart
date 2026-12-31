@@ -8,7 +8,7 @@ import 'config.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'types.dart';
 
-// These functions are ignored because they are not marked as `pub`: `acquire_locks`, `apply_past_epoch_deletion`, `apply_past_epoch_policy`, `build_credential_with_key`, `commit`, `db`, `hex`, `leaf_node_info`, `load_for_external_join`, `load_for_group`, `load_for_welcome`, `load_global`, `load_group`, `load_stored_group`, `max_epochs_to_native`, `member_info`, `message_origin`, `native_to_past_epoch_policy`, `new_group_error`, `own_private_message_error`, `proposal_info`, `proposal_type_of`, `sender_info`, `staged_commit_info`, `unix_seconds_to_system_time`, `welcome_error`, `with_cap`
+// These functions are ignored because they are not marked as `pub`: `acquire_locks`, `apply_past_epoch_deletion`, `apply_past_epoch_policy`, `build_credential_with_key`, `check_signer_suits`, `commit_deletion`, `commit`, `db`, `extension_types`, `external_joiner_capabilities`, `external_psk_id`, `forget_group`, `group_info_message`, `hex`, `is_reinit`, `leaf_node_info`, `leave_out_psk_proposals`, `load_for_external_join`, `load_for_group`, `load_for_welcome`, `load_global`, `load_group_to_commit`, `load_group_to_send`, `load_group`, `max_epochs_to_native`, `member_info`, `message_origin`, `native_to_past_epoch_policy`, `new_group_error`, `own_private_message_error`, `proposal_info`, `proposal_type_of`, `sender_info`, `staged_commit_info`, `unix_seconds_to_system_time`, `update_leaf_parameters`, `welcome_error`, `with_cap`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AddMembersResult`, `CreateMessageResult`, `GroupConfigurationResult`, `JoinGroupResult`, `KeyPackageLifetime`, `KeyPackageResult`, `LeaveGroupResult`, `LifetimeVerdict`, `OpLocks`, `OpSession`, `PastEpochDeletionPolicyResult`, `ProcessedMessageInspectResult`, `ProposalResult`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `crypto`, `rand`, `storage`
 
@@ -31,8 +31,9 @@ String mlsMessageContentType({required List<int> messageBytes}) => RustLib
 
 // Rust type: RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<MlsEngine>>
 abstract class MlsEngine implements RustOpaqueInterface {
-  /// Close the engine, wiping the encryption key from memory and closing the
-  /// database connection. After calling this, all operations will fail with
+  /// Close the engine and its database connection, and let go of the
+  /// encryption key: SQLCipher wipes its copy, and on the web the `CryptoKey`
+  /// is left to the browser. After calling this, all operations will fail with
   /// "MlsEngine is closed". Idempotent — calling close on an already-closed
   /// engine is a no-op.
   Future<void> close();
@@ -48,8 +49,9 @@ abstract class MlsEngine implements RustOpaqueInterface {
   ///     to cannot be recovered without parsing the URI, so such a database
   ///     would get neither owner-only permissions nor the lock file below.
   ///   - **WASM**: IndexedDB database name (e.g. `"mls_account_123"`).
-  ///     `":memory:"` generates a unique random name per instance to match the
-  ///     native ephemeral behavior.
+  ///     `":memory:"` stands for a new name with every engine, so no two share
+  ///     a database. ⚠ It is not in memory: the database stays in the browser,
+  ///     encrypted, until the site's data is cleared.
   ///   - Tip: include an account identifier in the path to isolate data per user
   ///     (e.g. `"mls_{account_id}.db"` on native, `"mls_{account_id}"` on web).
   ///
@@ -77,18 +79,41 @@ abstract class MlsEngine implements RustOpaqueInterface {
   /// not a process: tabs are opened and closed by the person using the
   /// application, so a second one is not refused. Every operation takes an
   /// exclusive Web Lock named after the IndexedDB database instead, which
-  /// serializes the load → operate → save cycles of every tab and worker on
-  /// the origin. One that cannot get in within five seconds fails with
-  /// "Database is busy" rather than waiting behind a wedged tab forever.
-  ///
-  /// That guarantee needs a secure context, which is where `navigator.locks`
-  /// exists at all: `https`, or `http` on `localhost`. Served over plain
-  /// `http` from any other host the API is absent, and operations run exactly
-  /// as they did before it was used — without the cross-tab guarantee, never
-  /// with an error.
+  /// serializes the load → operate → save cycles of every tab on the origin.
+  /// One that cannot get in within five seconds fails with "Database is busy"
+  /// rather than waiting behind a wedged tab forever. A browser older than Web
+  /// Locks (Chrome 69, Firefox 96, Safari 15.4) runs the operations without
+  /// that guarantee.
   ///
   /// Calls on one engine are safe to make concurrently: each runs its
   /// load → operate → save cycle under an engine-wide lock.
+  ///
+  /// # On the web
+  ///
+  /// The page has to be served over `https`, or from `localhost`: on any other
+  /// the browser offers no `crypto.subtle`, and this fails. An engine cannot be
+  /// created in a web worker.
+  ///
+  /// A database that openmls 5.0.0 or an earlier release made is upgraded here,
+  /// once: every value is encrypted again, for the entry it is stored under. No
+  /// earlier release can open it after that. If the upgrade does not succeed,
+  /// the database is as it was, the engine works with it as the earlier release
+  /// did, and the next call of this tries again. `schemaVersion` tells which of
+  /// the two it is. If another tab or other code in the page keeps the database
+  /// open for 30 seconds, the browser lets nobody have it, and this fails. So it
+  /// does if an upgrade did not succeed and the browser goes on giving the
+  /// database the new number, as old versions of Chrome do while other code keeps
+  /// it open.
+  ///
+  /// Only this makes a database. If one is deleted while an engine uses it, the
+  /// engine's calls fail until it is created again.
+  ///
+  /// A browser may delete everything a site has stored, this database included,
+  /// when the disk runs full. Ask it not to before you call this: README.md
+  /// shows how.
+  ///
+  /// Whatever this fails with, it leaves the groups in the database as they
+  /// were. Do not delete a database because of an error: try again later.
   static Future<MlsEngine> create({
     required String dbPath,
     required List<int> encryptionKey,
@@ -99,6 +124,12 @@ abstract class MlsEngine implements RustOpaqueInterface {
 
   /// `createGroup` with the rest of OpenMLS's group builder: lifetime,
   /// extensions and capabilities.
+  ///
+  /// The creator's leaf has to support the group it starts. The type of
+  /// every extension of the application's own in `groupContextExtensions`
+  /// has to be in `capabilities.extensions`, and what a RequiredCapabilities
+  /// extension there asks for in the list it concerns. No default adds them:
+  /// without them the call fails.
   ///
   /// Fails when this engine already stores a group under `groupId`, as
   /// `createGroup` does.
@@ -115,8 +146,26 @@ abstract class MlsEngine implements RustOpaqueInterface {
     Uint8List? credentialBytes,
   });
 
+  /// Deletes everything this engine stores for the group. The other members do
+  /// not learn of it, and to them this client is still one.
+  ///
+  /// The group does not have to load for this, so the ID of one that no longer
+  /// does becomes free again. On the web every call decrypts the whole database
+  /// first, so there an entry that does not decrypt fails this one too. Fails
+  /// when nothing is stored under the ID.
+  ///
+  /// Two kinds of private keys of update proposals stay: those that package
+  /// 4.2.0 and earlier left behind, and that of a proposal whose stored leaf no
+  /// longer reads. `SECURITY.md`, known limitation 22, says what they can open.
   Future<void> deleteGroup({required List<int> groupIdBytes});
 
+  /// The GroupInfo of the group's current epoch, signed by this member, as the
+  /// MLS message `joinGroupExternalCommit` and `joinGroupExternalCommitV2`
+  /// read. The ratchet tree is in it.
+  ///
+  /// It is not encrypted, and whoever has it can join the group by external
+  /// commit, and remove a member with that commit. What to check before
+  /// applying one: `SECURITY.md`, known limitation 7.
   Future<Uint8List> exportGroupInfo({
     required List<int> groupIdBytes,
     required List<int> signerBytes,
@@ -129,6 +178,17 @@ abstract class MlsEngine implements RustOpaqueInterface {
     required int keyLength,
   });
 
+  /// Makes one commit of what `options` name: members to add and to remove,
+  /// the extensions of the group context, new keys for this member, and the
+  /// pending proposals, except a ReInit.
+  ///
+  /// This is the one call that can leave the commit pending. With
+  /// `keepPending` the group stays in its epoch until `mergePendingCommit` or
+  /// `clearPendingCommit`. Without, the commit is applied to this engine's
+  /// group at once. If the delivery service then takes another member's
+  /// commit for the same epoch, this client is left in an epoch of its own.
+  ///
+  /// Fails while a commit of this member is pending.
   Future<CommitResult> flexibleCommit({
     required List<int> groupIdBytes,
     required List<int> signerBytes,
@@ -153,6 +213,9 @@ abstract class MlsEngine implements RustOpaqueInterface {
   /// under the same ID: replace only from a GroupInfo whose source the
   /// application trusts to speak for that group.
   ///
+  /// `leafNodeCapabilities` works as there too: a group can ask for more than
+  /// a leaf lists by default.
+  ///
   /// As there, the group is stored as joined before the delivery service has
   /// accepted the commit: if it does not, join again from a GroupInfo of the
   /// group's current epoch with `replaceStoredGroup: true`.
@@ -167,10 +230,27 @@ abstract class MlsEngine implements RustOpaqueInterface {
     required bool skipLifetimeValidation,
     Uint8List? credentialBytes,
     bool? replaceStoredGroup,
+    MlsCapabilities? leafNodeCapabilities,
   });
 
+  /// Applies the commit that `flexibleCommit` left pending with `keepPending`.
+  /// Call it once the delivery service has accepted that commit.
   Future<void> mergePendingCommit({required List<int> groupIdBytes});
 
+  /// Reads a message of another member or an external sender, and applies it:
+  /// an application message is decrypted and its key deleted, a proposal is
+  /// stored as pending, and a commit moves the group to its next epoch at
+  /// once.
+  ///
+  /// To judge a proposal or a commit first, pass the same bytes to
+  /// `inspectMessage`, which changes nothing. Do the same with an application
+  /// message that must not be lost, and save its text before you call this:
+  /// once this has returned, nobody can decrypt the message again, and an
+  /// application killed at that moment has no text and no key. README.md shows
+  /// the order. A commit that is applied here
+  /// replaces one this member has pending. An encrypted message of this
+  /// member's own cannot be read; its own pending commit is applied with
+  /// `mergePendingCommit`.
   Future<ProcessedMessageResult> processMessage({
     required List<int> groupIdBytes,
     required List<int> messageBytes,
@@ -190,15 +270,21 @@ class CommitResult {
   /// `mergePendingCommit`, then send the Welcome.
   final Uint8List? welcome;
 
-  /// The GroupInfo of the epoch the commit creates, when it was asked for.
+  /// The GroupInfo of the epoch the commit creates, as the MLS message the
+  /// external joins read. `flexibleCommit` makes one as its options ask, the
+  /// other calls when `useRatchetTreeExtension` is on in the group's
+  /// configuration. One that `flexibleCommit` makes with its option
+  /// `useRatchetTreeExtension` off has no ratchet tree in it, and who joins
+  /// from it needs `ratchetTreeBytes` too.
   ///
   /// Publish it, like the Welcome, only once the delivery service has
   /// accepted `commit`: a party joining by external commit from it would
   /// otherwise enter an epoch that may never happen.
   ///
-  /// It is not encrypted. With `FlexibleCommitOptions.groupInfoExtensions`
-  /// it carries those extensions, and it is created only when
-  /// `createGroupInfo` asks for it.
+  /// It is not encrypted, and whoever has it can join the group by external
+  /// commit. With `FlexibleCommitOptions.groupInfoExtensions` it carries
+  /// those extensions, and it is created only when `createGroupInfo` asks for
+  /// it.
   final Uint8List? groupInfo;
 
   const CommitResult({required this.commit, this.welcome, this.groupInfo});
@@ -235,6 +321,11 @@ class CreateGroupResult {
 class ExternalJoinResult {
   final Uint8List groupId;
   final Uint8List commit;
+
+  /// The GroupInfo of the epoch the commit creates, as `exportGroupInfo`
+  /// returns it: from it the next client can join. `CommitResult.groupInfo`
+  /// says when to hand one out and who can use it. Null when
+  /// `useRatchetTreeExtension` is off in the `config` of the join.
   final Uint8List? groupInfo;
 
   const ExternalJoinResult({
@@ -310,6 +401,17 @@ class ProcessedMessageResult {
   /// itself keeps compiling.
   final Uint8List? senderCredential;
 
+  /// The additional authenticated data the sender attached to the message,
+  /// empty when there is none. With this package it is the `aad` given to
+  /// `createMessage`, `flexibleCommit` or `joinGroupExternalCommitV2`. A
+  /// sender on another MLS implementation can attach it to a proposal too.
+  ///
+  /// It is signed with the message, so it is worth as much as
+  /// `senderCredential` is. It is not encrypted: whoever delivers the
+  /// message can read it. Always set by the engine; optional only so code
+  /// that builds a result itself keeps compiling.
+  final Uint8List? aad;
+
   const ProcessedMessageResult({
     required this.messageType,
     this.senderIndex,
@@ -320,6 +422,7 @@ class ProcessedMessageResult {
     this.proposalType,
     this.messageEpoch,
     this.senderCredential,
+    this.aad,
   });
 
   @override
@@ -332,7 +435,8 @@ class ProcessedMessageResult {
       hasProposal.hashCode ^
       proposalType.hashCode ^
       messageEpoch.hashCode ^
-      senderCredential.hashCode;
+      senderCredential.hashCode ^
+      aad.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -347,5 +451,6 @@ class ProcessedMessageResult {
           hasProposal == other.hasProposal &&
           proposalType == other.proposalType &&
           messageEpoch == other.messageEpoch &&
-          senderCredential == other.senderCredential;
+          senderCredential == other.senderCredential &&
+          aad == other.aad;
 }

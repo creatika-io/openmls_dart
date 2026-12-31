@@ -9,7 +9,7 @@
 use openmls_traits::OpenMlsProvider;
 use openmls_traits::storage::{CURRENT_VERSION, StorageProvider, traits};
 use parking_lot::Mutex;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::encrypted_db::StorageUpdates;
@@ -157,14 +157,50 @@ impl SnapshotStorageProvider {
         Self { initial, current }
     }
 
+    /// Whether the snapshot holds the pre-shared key `psk_id`.
+    pub(crate) fn holds_psk(&self, psk_id: &openmls::schedule::Psk) -> bool {
+        build_key_serde::<CURRENT_VERSION>(PSK_LABEL, psk_id)
+            .is_ok_and(|key| self.current.lock().contains_key(&key))
+    }
+
+    /// Whether the snapshot holds any entry of the group `group_id`.
+    pub(crate) fn holds_group(&self, group_id: &[u8]) -> bool {
+        self.current.lock().keys().any(|key| key_belongs_to_group(key, group_id))
+    }
+
     /// Takes every entry of the group `group_id` out of the snapshot, wiping
     /// what it held. An entry that was loaded and is no longer here is a
     /// delete when the snapshot is written back, so the write that stores
     /// what replaces the group also deletes all of it — the entries OpenMLS
     /// itself would not delete included.
     pub(crate) fn forget_group(&self, group_id: &[u8]) {
+        self.forget_where(|key| key_belongs_to_group(key, group_id));
+    }
+
+    /// The group's own leaf nodes, those that do not read left out: where
+    /// `own_leaf_nodes` fails for the sake of one, this still finds the others.
+    pub(crate) fn readable_own_leaf_nodes<
+        GroupId: traits::GroupId<{ CURRENT_VERSION }>,
+        LeafNode: traits::LeafNode<{ CURRENT_VERSION }>,
+    >(
+        &self,
+        group_id: &GroupId,
+    ) -> Vec<LeafNode> {
+        let leaves: Zeroizing<Vec<Vec<u8>>> = Zeroizing::new(
+            build_key_serde::<{ CURRENT_VERSION }>(OWN_LEAF_NODES_LABEL, group_id)
+                .ok()
+                .and_then(|key| self.kv_read(&key))
+                .and_then(|list| serde_json::from_slice(&list).ok())
+                .unwrap_or_default(),
+        );
+        leaves.iter().filter_map(|leaf| serde_json::from_slice(leaf).ok()).collect()
+    }
+
+    /// Takes every entry whose key `matches` out of the snapshot, wiping what
+    /// it held.
+    fn forget_where(&self, matches: impl Fn(&[u8]) -> bool) {
         self.current.lock().retain(|key, value| {
-            if key_belongs_to_group(key, group_id) {
+            if matches(key) {
                 value.zeroize();
                 false
             } else {
@@ -375,6 +411,41 @@ impl SnapshotStorageProvider {
         }
     }
 
+    /// The references of the group's pending proposals as they are stored, each
+    /// of them once.
+    ///
+    /// The same proposal can come in twice under one reference: its sender sends
+    /// it again, or a delivery service delivers a public message again. OpenMLS's
+    /// own SQL providers keep one row for each reference, and so does this one.
+    /// Earlier releases listed it twice, hence the check here too and not only in
+    /// `queue_proposal`.
+    fn listed_proposals(
+        &self,
+        group_id: &impl serde::Serialize,
+    ) -> Result<Zeroizing<Vec<Vec<u8>>>, SnapshotStorageError> {
+        let key = build_key_serde::<CURRENT_VERSION>(PROPOSAL_QUEUE_REFS_LABEL, group_id)?;
+        let mut references: Zeroizing<Vec<Vec<u8>>> = Zeroizing::new(match self.kv_read(&key) {
+            Some(bytes) => serde_json::from_slice(&bytes)
+                .map_err(|e| SnapshotStorageError::Serialization(e.to_string()))?,
+            None => Vec::new(),
+        });
+        // Copies nothing wipes: a reference is a hash, and no secret.
+        let mut seen = HashSet::new();
+        references.retain(|reference| seen.insert(reference.clone()));
+        Ok(references)
+    }
+
+    /// Lists every pending proposal of the group twice, as releases up to 2.6.1
+    /// did with one that came in twice.
+    #[cfg(test)]
+    pub(crate) fn list_proposals_twice(&self, group_id: &openmls::prelude::GroupId) {
+        let key = build_key_serde::<CURRENT_VERSION>(PROPOSAL_QUEUE_REFS_LABEL, group_id).unwrap();
+        let listed = self.kv_read(&key).expect("a pending proposal");
+        let mut references: Vec<serde_json::Value> = serde_json::from_slice(&listed).unwrap();
+        references.extend(references.clone());
+        self.kv_write(key, serde_json::to_vec(&references).unwrap());
+    }
+
     fn remove_from_list<const V: u16>(
         &self,
         label: &[u8],
@@ -457,6 +528,9 @@ impl StorageProvider<{ CURRENT_VERSION }> for SnapshotStorageProvider {
 
         let ref_bytes = serde_json::to_vec(proposal_ref)
             .map_err(|e| SnapshotStorageError::Serialization(e.to_string()))?;
+        if self.listed_proposals(group_id)?.contains(&ref_bytes) {
+            return Ok(());
+        }
         self.append_to_list::<{ CURRENT_VERSION }>(PROPOSAL_QUEUE_REFS_LABEL, group_id, ref_bytes)
     }
 
@@ -668,7 +742,13 @@ impl StorageProvider<{ CURRENT_VERSION }> for SnapshotStorageProvider {
         &self,
         group_id: &GroupId,
     ) -> Result<Vec<ProposalRef>, Self::Error> {
-        self.read_list::<{ CURRENT_VERSION }, _>(PROPOSAL_QUEUE_REFS_LABEL, group_id)
+        self.listed_proposals(group_id)?
+            .iter()
+            .map(|reference| {
+                serde_json::from_slice(reference)
+                    .map_err(|e| SnapshotStorageError::Serialization(e.to_string()))
+            })
+            .collect()
     }
 
     fn queued_proposals<
@@ -679,8 +759,7 @@ impl StorageProvider<{ CURRENT_VERSION }> for SnapshotStorageProvider {
         &self,
         group_id: &GroupId,
     ) -> Result<Vec<(ProposalRef, QueuedProposal)>, Self::Error> {
-        let refs: Vec<ProposalRef> =
-            self.read_list::<{ CURRENT_VERSION }, _>(PROPOSAL_QUEUE_REFS_LABEL, group_id)?;
+        let refs: Vec<ProposalRef> = self.queued_proposal_refs(group_id)?;
         let mut result = Vec::with_capacity(refs.len());
         for prop_ref in refs {
             let composite_key = (
@@ -1011,6 +1090,20 @@ impl StorageProvider<{ CURRENT_VERSION }> for SnapshotStorageProvider {
         Ok(())
     }
 
+    fn delete_all_encryption_epoch_key_pairs<GroupId: traits::GroupId<{ CURRENT_VERSION }>>(
+        &self,
+        group_id: &GroupId,
+    ) -> Result<(), Self::Error> {
+        // The start `build_epoch_key` gives every key of the group. A
+        // serialized ID ends in a closing bracket, so it is never the start of
+        // another one: see `key_belongs_to_group`.
+        let mut prefix = EPOCH_KEY_PAIRS_LABEL.to_vec();
+        serde_json::to_writer(&mut prefix, group_id)
+            .map_err(|e| SnapshotStorageError::Serialization(e.to_string()))?;
+        self.forget_where(|key| key.starts_with(&prefix));
+        Ok(())
+    }
+
     fn delete_key_package<KeyPackageRef: traits::HashReference<{ CURRENT_VERSION }>>(
         &self,
         hash_ref: &KeyPackageRef,
@@ -1096,6 +1189,32 @@ mod tests {
         }
     }
 
+    /// However often one proposal comes in, it is listed once: whoever delivers a
+    /// group's messages could make the list grow otherwise.
+    #[test]
+    fn a_proposal_queued_again_is_not_listed_again() {
+        #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+        struct Named(String);
+        impl openmls_traits::storage::Key<CURRENT_VERSION> for Named {}
+        impl openmls_traits::storage::Entity<CURRENT_VERSION> for Named {}
+        impl traits::GroupId<CURRENT_VERSION> for Named {}
+        impl traits::ProposalRef<CURRENT_VERSION> for Named {}
+        impl traits::QueuedProposal<CURRENT_VERSION> for Named {}
+        let named = |name: &str| Named(name.to_string());
+
+        let storage = SnapshotStorageProvider::from_entries(Vec::new());
+        let group = named("group");
+        for name in ["first", "second", "first", "second", "first"] {
+            storage.queue_proposal(&group, &named(name), &named(name)).unwrap();
+        }
+        let key = build_key_serde::<CURRENT_VERSION>(PROPOSAL_QUEUE_REFS_LABEL, &group).unwrap();
+        let listed: Vec<serde_json::Value> =
+            serde_json::from_slice(&storage.kv_read(&key).unwrap()).unwrap();
+        assert_eq!(listed.len(), 2);
+        let queued: Vec<(Named, Named)> = storage.queued_proposals(&group).unwrap();
+        assert_eq!(queued, ["first", "second"].map(|name| (named(name), named(name))));
+    }
+
     /// `forget_group` takes every entry of the group out, wipes nothing
     /// else, and the snapshot written back deletes exactly what it took.
     #[test]
@@ -1120,6 +1239,42 @@ mod tests {
         let updates = provider.into_updates();
         assert!(updates.upserts.is_empty());
         assert_eq!(updates.deletes, vec![group_key]);
+    }
+
+    /// `delete_all_encryption_epoch_key_pairs` takes the group's key pairs of
+    /// every epoch and leaf, and nothing else: not another group's, whose ID
+    /// may start with the same bytes, and not the group's other entries. The
+    /// keys come from the writer the trait's other methods use, so a change to
+    /// their format cannot leave this one behind.
+    #[test]
+    fn deleting_all_epoch_key_pairs_takes_one_groups_alone() {
+        use openmls::prelude::{GroupEpoch, GroupId};
+        let epoch_key = |id: &[u8], epoch: u64, leaf: u32| {
+            build_epoch_key::<CURRENT_VERSION>(
+                &GroupId::from_slice(id),
+                &GroupEpoch::from(epoch),
+                leaf,
+            )
+            .unwrap()
+        };
+        let mut doomed =
+            vec![epoch_key(b"group", 0, 0), epoch_key(b"group", 0, 1), epoch_key(b"group", 7, 1)];
+        let kept = [
+            epoch_key(b"group-2", 0, 0),
+            epoch_key(b"grou", 0, 0),
+            build_key_serde::<CURRENT_VERSION>(TREE_LABEL, &GroupId::from_slice(b"group")).unwrap(),
+        ];
+        let provider = SnapshotStorageProvider::from_entries(
+            doomed.iter().chain(&kept).map(|key| (key.clone(), b"secret".to_vec())).collect(),
+        );
+
+        provider.delete_all_encryption_epoch_key_pairs(&GroupId::from_slice(b"group")).unwrap();
+
+        let mut updates = provider.into_updates();
+        assert!(updates.upserts.is_empty());
+        updates.deletes.sort();
+        doomed.sort();
+        assert_eq!(updates.deletes, doomed);
     }
 
     #[test]
@@ -1181,12 +1336,12 @@ mod tests {
     /// noticing:
     ///
     /// 1. `kv_read` returns the wrapper. Widen it back to a bare `Vec<u8>` and
-    ///    all five call sites go back to dropping a plaintext copy unwiped.
+    ///    every caller goes back to dropping a plaintext copy unwiped.
     /// 2. Every decoded item list in this file sits inside `Zeroizing<…>`.
-    ///    Those are the elements in `append_to_list`, `read_list` and
+    ///    Those are the elements in `append_to_list`, `read_list`,
+    ///    `readable_own_leaf_nodes`, `listed_proposals` and
     ///    `remove_from_list`. The wrapper around the *value* does not reach
-    ///    them: deserializing allocates fresh buffers, and those are what
-    ///    hold the plaintext once the value is decoded.
+    ///    them: deserializing allocates fresh buffers, and those are what hold the plaintext once the value is decoded.
     ///
     /// Both needles are assembled at run time on purpose. Written as literals
     /// they would appear in this file, and the test would match its own source
@@ -1222,12 +1377,14 @@ mod tests {
         }
 
         // A count, because every other assertion here is vacuously true on a
-        // file where the three lists have been renamed out of existence.
+        // file where the lists have been renamed out of existence.
         assert_eq!(
-            seen, 3,
-            "expected the three decoded item lists (`append_to_list`, \
-             `read_list`, `remove_from_list`), found {seen}. A new one needs \
-             the same wrapper; a removed one needs this count moved.",
+            seen, 6,
+            "expected six decoded item lists (`append_to_list`, `read_list`, \
+             `readable_own_leaf_nodes`, `remove_from_list`, and \
+             `listed_proposals` with what it returns), \
+             found {seen}. A new one needs the same wrapper; a removed one \
+             needs this count moved.",
         );
     }
 }

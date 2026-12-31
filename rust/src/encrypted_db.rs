@@ -2,51 +2,67 @@
 //!
 //! Native: SQLCipher via rusqlite (AES-256 transparent encryption).
 //! WASM: IndexedDB via `idb` crate + AES-256-GCM per-value encryption
-//!       (via `crypto.subtle` — non-extractable CryptoKey).
+//!       (via `crypto.subtle` — non-extractable CryptoKey), each value for the
+//!       entry it is stored under. `web_upgrade.rs` opens the database and
+//!       upgrades one of an earlier release.
 //!
-//! Schema:
+//! Schema (native):
 //! ```sql
 //! CREATE TABLE mls_storage (key BLOB PRIMARY KEY, value BLOB NOT NULL, group_id BLOB);
 //! CREATE INDEX idx_group_id ON mls_storage(group_id);
 //! CREATE TABLE db_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 //! ```
 
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
-/// Current database schema version.
+#[cfg(target_arch = "wasm32")]
+use {
+    crate::web_upgrade::{self, BOUND, Cipher, Connection, NotOpened, UNBOUND, place_of},
+    js_sys::Uint8Array,
+    std::sync::atomic::Ordering,
+    wasm_bindgen::JsValue,
+};
+
+/// Current schema version of the native database.
 ///
 /// **When to bump:** Increment this when the storage schema or data format changes:
-/// - New SQL table/column/index (native DDL change)
+/// - New SQL table/column/index
 /// - Changed serialization format (e.g. OpenMLS upgrades TLS encoding)
 /// - Data restructuring (merge/split/rename stored entries)
-/// - New IDB object store (also bump `IDB_STRUCTURAL_VERSION`)
+///
+/// The web counts on its own, `web_upgrade::BOUND` being its latest, because a
+/// bump shuts earlier releases out of the database: a change that only one of
+/// the two needs must not do that to the other.
 ///
 /// **When NOT to bump:** Bug fixes, new Rust API functions, or Dart-side changes
 /// that don't affect the on-disk data format.
 ///
 /// **Adding a migration:** Use the `/add-db-migration` Claude skill for a guided walkthrough,
 /// or follow the template in `run_migrations()` comments.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) const LATEST_SCHEMA_VERSION: u32 = 1;
 
 /// Key in the native `db_meta` table that stores the schema version.
 #[cfg(not(target_arch = "wasm32"))]
 const META_SCHEMA_VERSION: &str = "schema_version";
 
-/// Reserved key in the WASM `mls_storage` object store for schema version.
-/// Cannot collide with OpenMLS keys (those start with labels like `KeyPackage`, `Tree`, etc.).
+/// Reserved key in the WASM `mls_storage` object store for the format of the
+/// database (`web_upgrade`), encrypted like every value: it doubles as the check
+/// of the key. Cannot collide with OpenMLS keys (those start with labels like
+/// `KeyPackage`, `Tree`, etc.).
 #[cfg(target_arch = "wasm32")]
-const WASM_META_KEY: &[u8] = b"__openmls_schema_version__";
+pub(crate) const WASM_META_KEY: &[u8] = b"__openmls_schema_version__";
 
-/// IDB structural version — bump only when adding/removing object stores.
-#[cfg(target_arch = "wasm32")]
-const IDB_STRUCTURAL_VERSION: u32 = 1;
+/// Label of the signature keys that releases up to `openmls_frb` 2.6.1 stored.
+/// See `EncryptedDb::delete_stored_signers`.
+const SIGNATURE_KEY_LABEL: &[u8] = b"SignatureKeyPair";
 
 /// Labels for globally-scoped keys (not tied to a specific group).
 const GLOBAL_LABELS: &[&[u8]] = &[
     b"KeyPackage",
     b"Psk",
     b"EncryptionKeyPair",
-    b"SignatureKeyPair",
+    SIGNATURE_KEY_LABEL,
 ];
 
 /// Check if a storage key belongs to the global scope (not group-specific).
@@ -77,10 +93,11 @@ impl StorageUpdates {
 impl Drop for StorageUpdates {
     /// Wipes our copy of the values once they have been written.
     ///
-    /// The copies the database layer makes are not ours to wipe: on native
-    /// they live in SQLite's statement memory and page cache, which
-    /// `cipher_memory_security` (set in `open`) zeroes on free; on WASM they
-    /// pass through `crypto.subtle` buffers owned by the browser.
+    /// The copies the database layer makes are not ours to wipe. On native they
+    /// live in SQLite's memory, which `cipher_memory_security` (set in `open`)
+    /// zeroes on free, except pieces of up to 1200 bytes that SQLite takes from
+    /// its lookaside memory: those stay until it uses the place again. On WASM
+    /// they pass through `crypto.subtle` buffers owned by the browser.
     fn drop(&mut self) {
         self.zeroize_values();
     }
@@ -120,6 +137,34 @@ pub struct EncryptedDb {
     db_name: String,
     #[cfg(target_arch = "wasm32")]
     key: WasmCryptoKey,
+    /// The format of the database: `BOUND`, or `UNBOUND` as long as the upgrade
+    /// from it has not succeeded.
+    #[cfg(target_arch = "wasm32")]
+    format: std::sync::atomic::AtomicU32,
+}
+
+// ═══════════════════════════════════════════════════════════════
+// BOTH PLATFORMS
+// ═══════════════════════════════════════════════════════════════
+
+impl EncryptedDb {
+    /// Deletes the signature keys that earlier releases stored.
+    ///
+    /// Up to `openmls_frb` 2.6.1 every call that created or joined a group, or
+    /// changed its signer, stored a copy of the signer it was given. No call
+    /// read one, and none deleted it.
+    ///
+    /// Run at every open, and not as a migration. That would raise the schema
+    /// version, after which no earlier release could open the database, and it
+    /// would run once: an earlier release that opens the database stores keys
+    /// again.
+    async fn delete_stored_signers(&self) -> Result<(), String> {
+        let deletes = self.keys_with_prefix(SIGNATURE_KEY_LABEL).await?;
+        if deletes.is_empty() {
+            return Ok(());
+        }
+        self.save_updates(StorageUpdates { upserts: Vec::new(), deletes }, None).await
+    }
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -132,9 +177,10 @@ impl EncryptedDb {
     ///
     /// - `db_path`: File path, or `":memory:"` for in-memory DB.
     /// - `encryption_key`: 32-byte AES-256 key for SQLCipher.
-    pub async fn open(db_path: String, mut encryption_key: Vec<u8>) -> Result<Self, String> {
+    pub async fn open(db_path: String, encryption_key: Vec<u8>) -> Result<Self, String> {
+        // Wiped on every way out of here.
+        let encryption_key = Zeroizing::new(encryption_key);
         if encryption_key.len() != 32 {
-            encryption_key.zeroize();
             return Err(format!(
                 "encryption_key must be 32 bytes, got {}",
                 encryption_key.len()
@@ -147,7 +193,6 @@ impl EncryptedDb {
         // single-writer lock file — two security properties quietly missing on
         // a database that otherwise looks like it has them. Refuse it instead.
         if db_path.starts_with("file:") {
-            encryption_key.zeroize();
             return Err("db_path must be a plain file path or \":memory:\", not a \
                         \"file:…\" URI: a URI-named database would get neither \
                         owner-only permissions nor the single-writer lock file."
@@ -158,8 +203,22 @@ impl EncryptedDb {
         // exists with the default world-readable mode.
         restrict_permissions(&db_path);
 
-        let conn = rusqlite::Connection::open(&db_path)
-            .map_err(|e| format!("Failed to open database: {e}"))?;
+        let db = Self::open_connection(&db_path, &encryption_key)?;
+        if db.delete_stored_signers().await.is_ok() {
+            return Ok(db);
+        }
+        // Not a reason to refuse the database: the disk may be full, or a page
+        // damaged that no group needs. But SQLCipher refuses everything on a
+        // connection that has read a damaged page, so a new one takes over. The
+        // next open tries again to delete them.
+        drop(db);
+        Self::open_connection(&db_path, &encryption_key)
+    }
+
+    /// Connects to the database at `db_path`, sets the connection up, takes the
+    /// database for this engine alone, and migrates it.
+    fn open_connection(db_path: &str, encryption_key: &[u8]) -> Result<Self, String> {
+        let conn = connect(db_path).map_err(|e| format!("Failed to open database: {e}"))?;
 
         // Before the key, because this governs how SQLCipher allocates every
         // buffer that follows: with it on, SQLCipher wipes its own working
@@ -170,11 +229,10 @@ impl EncryptedDb {
             .map_err(|e| format!("Failed to enable cipher_memory_security: {e}"))?;
 
         // The key has to be set before anything reads or writes the file.
-        let pragma_key = raw_key_pragma(&encryption_key);
-        encryption_key.zeroize();
-        let keyed = conn.pragma_update(None, "key", pragma_key.as_str());
-        drop(pragma_key);
-        keyed.map_err(|e| format!("Failed to set encryption key: {e}"))?;
+        conn.execute_batch(&key_statement(encryption_key)).map_err(|e| {
+            // The code alone: rusqlite's error can quote the statement.
+            format!("Failed to set the encryption key: {:?}", e.sqlite_error_code())
+        })?;
 
         // First access to the file: proves the key decrypts it — and is where
         // an exclusive lock held by another connection first shows up.
@@ -189,7 +247,7 @@ impl EncryptedDb {
         // After the pragmas, so an opener that SQLite itself refuses reports
         // that without first waiting on the sidecar.
         #[cfg(unix)]
-        let single_writer_lock = acquire_single_writer_lock(&db_path)?;
+        let single_writer_lock = acquire_single_writer_lock(db_path)?;
 
         let db = Self {
             conn: std::sync::Mutex::new(conn),
@@ -229,6 +287,24 @@ impl EncryptedDb {
         {
             return Err(format!(
                 "Failed to leave WAL mode: journal_mode is {journal_mode:?}, expected \"delete\""
+            ));
+        }
+
+        // Empty the journal with every commit. `DELETE` does not, together with
+        // the exclusive locking mode below: SQLite then keeps the file, and ends
+        // a transaction by overwriting its first 28 bytes. What follows them are
+        // pages as they were before the last writes, with the secrets that an
+        // operation has just deleted. They are encrypted like the database, but
+        // they would stay until the engine is closed, or after a crash until
+        // another one writes.
+        conn.execute_batch("PRAGMA journal_size_limit = 0;")
+            .map_err(|e| format!("Failed to set journal_size_limit: {e}"))?;
+        let journal_size_limit: i64 = conn
+            .query_row("PRAGMA journal_size_limit;", [], |row| row.get(0))
+            .map_err(|e| format!("Failed to read journal_size_limit: {e}"))?;
+        if journal_size_limit != 0 {
+            return Err(format!(
+                "journal_size_limit is {journal_size_limit}, expected 0"
             ));
         }
 
@@ -486,28 +562,50 @@ impl EncryptedDb {
     }
 }
 
-/// Build the SQLCipher `PRAGMA key` value for a raw 32-byte key.
+/// Open a connection, once SQLite and SQLCipher are both ready for one.
+///
+/// SQLCipher sets itself up after SQLite has already declared itself
+/// initialized. Of two databases opened at once, first thing in the process,
+/// one can therefore reach its key too early and fail to open. In a C program
+/// that opened eight at once on SQLCipher 4.21.0, 26 of 4,000 starts failed,
+/// and none of 4,000 with the same wait as here. SQLCipher closes the gap
+/// itself where it is built with `SQLITE_EXTRA_INIT_MUTEXED`, which
+/// `libsqlite3-sys` 0.41 does not set.
+#[cfg(not(target_arch = "wasm32"))]
+fn connect(path: &str) -> rusqlite::Result<rusqlite::Connection> {
+    static READY: std::sync::Once = std::sync::Once::new();
+    // Whatever fails here fails again for `path`, and is reported there.
+    READY.call_once(|| drop(rusqlite::Connection::open_in_memory()));
+    rusqlite::Connection::open(path)
+}
+
+/// Build the statement that gives SQLCipher a raw 32-byte key.
 ///
 /// SQLCipher treats a passphrase of exactly `x'<64 hex digits>'` as the raw
 /// key and uses those bytes directly; anything else is a passphrase run
-/// through 256k PBKDF2-HMAC-SHA512 iterations. rusqlite passes this string as
-/// a SQL string literal, which SQLite unescapes back to these exact characters
-/// before SQLCipher inspects them.
+/// through 256k PBKDF2-HMAC-SHA512 iterations.
 ///
-/// The result is a plaintext copy of the key, hence `Zeroizing`. SQLite makes
-/// its own copy in the pragma's statement text; `cipher_memory_security` (set
-/// before the key in `open`) is what wipes that one when SQLite frees it.
+/// The result is a plaintext copy of the key, hence `Zeroizing`, and it is the
+/// whole statement because rusqlite's `pragma_update` would write one into a
+/// `String` of its own, which nothing wipes. SQLite makes its own copies too,
+/// and `cipher_memory_security` (set before the key in `open`) wipes them when
+/// they are freed, those in lookaside memory aside.
 #[cfg(not(target_arch = "wasm32"))]
-fn raw_key_pragma(key: &[u8]) -> zeroize::Zeroizing<String> {
+fn key_statement(key: &[u8]) -> Zeroizing<String> {
     const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
-    let mut pragma = zeroize::Zeroizing::new(String::with_capacity(key.len() * 2 + 3));
-    pragma.push_str("x'");
+    const START: &str = "PRAGMA key = \"x'";
+    const END: &str = "'\";";
+    // Room for all of it, because a `String` that grows moves, and leaves what
+    // it held behind.
+    let mut sql =
+        Zeroizing::new(String::with_capacity(START.len() + key.len() * 2 + END.len()));
+    sql.push_str(START);
     for byte in key {
-        pragma.push(HEX_DIGITS[(byte >> 4) as usize] as char);
-        pragma.push(HEX_DIGITS[(byte & 0x0f) as usize] as char);
+        sql.push(HEX_DIGITS[(byte >> 4) as usize] as char);
+        sql.push(HEX_DIGITS[(byte & 0x0f) as usize] as char);
     }
-    pragma.push('\'');
-    pragma
+    sql.push_str(END);
+    sql
 }
 
 /// Apply a pragma and read the value the connection actually ended up with.
@@ -699,9 +797,10 @@ impl EncryptedDb {
     ///   random name is generated to match SQLite's per-connection ephemeral behavior.
     /// - `encryption_key`: 32-byte AES-256-GCM key. Imported as a non-extractable
     ///   `CryptoKey` via `crypto.subtle`, then zeroized from WASM memory.
-    pub async fn open(db_path: String, mut encryption_key: Vec<u8>) -> Result<Self, String> {
+    pub async fn open(db_path: String, encryption_key: Vec<u8>) -> Result<Self, String> {
+        // Wiped on every way out of here.
+        let encryption_key = Zeroizing::new(encryption_key);
         if encryption_key.len() != 32 {
-            encryption_key.zeroize();
             return Err(format!(
                 "encryption_key must be 32 bytes, got {}",
                 encryption_key.len()
@@ -709,23 +808,26 @@ impl EncryptedDb {
         }
 
         // Import raw bytes as a non-extractable CryptoKey, then zeroize raw bytes.
-        let crypto_key = match wasm_import_key(&encryption_key).await {
-            Ok(k) => {
-                encryption_key.zeroize();
-                k
-            }
-            Err(e) => {
-                encryption_key.zeroize();
-                return Err(e);
-            }
-        };
+        // The upgrade of an old database needs a cipher of its own, and that one
+        // is wiped once the database is open.
+        let imported = wasm_import_key(&encryption_key).await;
+        let cipher = Cipher::new(&encryption_key);
+        drop(encryption_key);
+        let (crypto_key, cipher) = (imported?, cipher?);
 
-        // Validate key works by encrypting/decrypting a test value.
-        let test_ct = wasm_encrypt(&crypto_key, b"key_validation_test").await?;
-        let test_pt = wasm_decrypt(&crypto_key, &test_ct).await?;
-        if test_pt != b"key_validation_test" {
+        let (test, place) = (b"key_validation_test", b"place");
+        let by_browser = wasm_encrypt(&crypto_key, test, place).await?;
+        if wasm_decrypt(&crypto_key, &by_browser, place).await? != test {
             return Err("Key validation failed".into());
         }
+        // An upgraded database is written by the one and read by the other, so
+        // each must open what the other seals. If not, there is no upgrade, and
+        // the database is as good as it was.
+        let by_cipher = cipher.seal(test, place)?;
+        let agree = cipher.open(&by_browser, place).is_some_and(|opened| *opened == test)
+            && wasm_decrypt(&crypto_key, &by_cipher, place).await.is_ok_and(|opened| opened == test);
+        let cipher =
+            if agree { Ok(cipher) } else { Err("crypto.subtle and the upgrade's cipher disagree") };
 
         // On WASM, `:memory:` has no special meaning in IndexedDB (it's just a name).
         // Generate a unique random name so each engine gets its own isolated database,
@@ -741,167 +843,191 @@ impl EncryptedDb {
         let db = Self {
             db_name: actual_name,
             key: WasmCryptoKey(crypto_key),
+            format: BOUND.into(),
         };
-        db.run_migrations().await?;
+        db.run_migrations(cipher).await?;
+        // Not a reason to refuse the database, as on the native side. No lock
+        // is needed: a tab that runs this release never touches these rows, and
+        // one that runs an earlier release writes them without reading them.
+        let _ = db.delete_stored_signers().await;
         Ok(db)
     }
 
-    async fn run_migrations(&self) -> Result<(), String> {
-        // Under the same cross-tab lock the operations take, for the same
-        // reason one level down: two tabs opening at the same moment both read
-        // the stored schema version before either writes it, and both then run
-        // the migrations between it and `LATEST_SCHEMA_VERSION`. Phase A is
-        // safe on its own — IndexedDB serializes `versionchange` transactions —
-        // but Phase B is ours, and a data migration applied twice is a
-        // migration applied to its own output.
-        //
-        // Today's only migration writes a version and transforms nothing, so
-        // this guards the framework rather than a live defect. That is the
-        // point: the next migration is written against `/add-db-migration`,
-        // not against this file.
-        let _lock = crate::web_lock::acquire(
-            &self.lock_name(),
-            crate::web_lock::WEB_MIGRATION_TIMEOUT_MS,
-        )
-        .await?;
+    /// Opens the database, upgrades one of an earlier release, and checks the key.
+    ///
+    /// An upgrade that does not succeed changes nothing, and is no reason to
+    /// refuse the database: the application could work with it yesterday, and
+    /// one that is told it cannot be opened may well delete it. So the engine
+    /// then works in the old format, as the release that made the database did,
+    /// and the next one tries again.
+    async fn run_migrations(&self, cipher: Result<Cipher, &'static str>) -> Result<(), String> {
+        // Under the same cross-tab lock the operations take, so that no tab is
+        // in the middle of one: its write-back would be refused.
+        let limit = crate::web_lock::WEB_MIGRATION_TIMEOUT_MS;
+        let _lock = crate::web_lock::acquire(&self.lock_name(), limit).await?;
 
-        // Phase A: Structural changes (create/delete object stores).
-        self.idb_ensure_stores().await?;
-
-        // Phase B: Data migrations (versioned via reserved WASM_META_KEY).
-        let version = self.idb_read_schema_version().await?;
-
-        // Downgrade detection.
-        if version > LATEST_SCHEMA_VERSION {
-            return Err(format!(
-                "Database schema version {version} is newer than supported {LATEST_SCHEMA_VERSION}. Update the app."
-            ));
-        }
-
-        // Already at latest — nothing to do.
-        if version >= LATEST_SCHEMA_VERSION {
-            return Ok(());
-        }
-
-        // v0 → v1: Initial schema. No data transform needed, just write the version.
-        if version < 1 {
-            self.idb_write_schema_version(1).await?;
-        }
-
-        // Future migrations:
-        // if version < 2 { self.migrate_wasm_v1_to_v2().await?; }
-
-        Ok(())
-    }
-
-    /// Phase A: Ensure all required IDB object stores exist.
-    async fn idb_ensure_stores(&self) -> Result<(), String> {
-        use idb::{DatabaseEvent, Factory, ObjectStoreParams};
-
-        let factory = Factory::new().map_err(|e| format!("Factory::new failed: {e}"))?;
-        let mut open_req = factory
-            .open(&self.db_name, Some(IDB_STRUCTURAL_VERSION))
-            .map_err(|e| format!("Factory::open failed: {e}"))?;
-
-        open_req.on_upgrade_needed(|event| {
-            let db = event.database().unwrap();
-            let old_version = event.old_version().unwrap_or(0);
-
-            if old_version < 1 && !db.store_names().contains(&"mls_storage".to_string()) {
-                let params = ObjectStoreParams::new();
-                db.create_object_store("mls_storage", params).unwrap();
-            }
-
-            // Future structural changes:
-            // if old_version < 2.0 { db.create_object_store("new_store", ...); }
-        });
-
-        let db = open_req
-            .await
-            .map_err(|e| format!("open_request.await failed: {e}"))?;
-        db.close();
-        Ok(())
-    }
-
-    /// Read the schema version from the reserved WASM_META_KEY in mls_storage.
-    /// Returns 0 if the key does not exist (fresh database).
-    async fn idb_read_schema_version(&self) -> Result<u32, String> {
-        use idb::TransactionMode;
-        use js_sys::Uint8Array;
-
-        let db = self.idb_open().await?;
-        let txn = db
-            .transaction(&["mls_storage"], TransactionMode::ReadOnly)
-            .map_err(|e| format!("transaction failed: {e}"))?;
-        let store = txn
-            .object_store("mls_storage")
-            .map_err(|e| format!("object_store failed: {e}"))?;
-
-        let js_key = wasm_bindgen::JsValue::from(Uint8Array::from(WASM_META_KEY));
-        let js_val = store
-            .get(js_key)
-            .map_err(|e| format!("get schema_version failed: {e}"))?
-            .await
-            .map_err(|e| format!("get schema_version.await failed: {e}"))?;
-
-        db.close();
-
-        match js_val {
-            None => Ok(0),
-            Some(val) => {
-                let enc_bytes = Uint8Array::new(&val).to_vec();
-                let plain = wasm_decrypt(&self.key.0, &enc_bytes).await?;
-                if plain.len() != 4 {
-                    return Err(format!(
-                        "Corrupt schema version: expected 4 bytes, got {}",
-                        plain.len()
-                    ));
+        let (name, key) = (&self.db_name, &self.key.0);
+        let refused = match web_upgrade::open_or_upgrade(name, key, cipher, limit).await {
+            Ok(_) => None,
+            Err(NotOpened::Failed(error)) => {
+                match web_upgrade::open_as_it_is(name, key, Some(limit)).await {
+                    Ok((_, UNBOUND)) => {
+                        self.format.store(UNBOUND, Ordering::Relaxed);
+                        Some(error)
+                    }
+                    // It is upgraded all the same: the browser had saved it before
+                    // it failed, or another tab has done it.
+                    Ok(_) => None,
+                    Err(NotOpened::Failed(_) | NotOpened::Missing) => return Err(error),
+                    Err(error) => return Err(error.into()),
                 }
-                Ok(u32::from_be_bytes([plain[0], plain[1], plain[2], plain[3]]))
+            }
+            // After `Held`, any other request would wait behind this one.
+            Err(error) => return Err(error.into()),
+        };
+
+        // The version entry vouches for the key: it opens with no other. Where
+        // there is none, the other entries have to, or a wrong key would now
+        // write one and shut the right key out.
+        let mut version = idb_get_version(&self.connect().await?).await?;
+        let mut empty = false;
+        if version.is_none() {
+            // Without Web Locks another tab may have written it since.
+            let others;
+            (version, others) = self.idb_get_all().await?;
+            empty = version.is_none() && others.is_empty();
+            for (entry, stored) in others {
+                self.open_value(&entry, &stored).await?;
             }
         }
+        if let Some(version) = &version {
+            self.check_version(version).await?;
+        }
+        match refused {
+            None if version.is_none() => self.idb_write_schema_version().await,
+            None => Ok(()),
+            Some(error) if empty => Err(error),
+            Some(error) => {
+                web_sys::console::warn_1(
+                    &format!(
+                        "openmls: this database stays in the format of openmls 5.0.0 for now. \
+                         Nothing in it has changed, and the next engine tries to upgrade it \
+                         again. This time: {error}"
+                    )
+                    .into(),
+                );
+                Ok(())
+            }
+        }
+    }
+
+    /// The format of the database, see `web_upgrade`.
+    pub(crate) fn format(&self) -> u32 {
+        self.format.load(Ordering::Relaxed)
+    }
+
+    /// Encrypts the value of `entry` as the format of the database has it.
+    async fn seal(&self, entry: &[u8], value: &[u8]) -> Result<Vec<u8>, String> {
+        let bound = self.format() == BOUND;
+        let place = if bound { place_of(&self.db_name, entry) } else { Vec::new() };
+        wasm_encrypt(&self.key.0, value, &place).await
+    }
+
+    /// Decrypts what is stored under `entry`. In the old format that may be a
+    /// value for its place as well, see `web_upgrade`.
+    async fn open_value(&self, entry: &[u8], stored: &[u8]) -> Result<Vec<u8>, String> {
+        let place = place_of(&self.db_name, entry);
+        if self.format() == BOUND {
+            return wasm_decrypt(&self.key.0, stored, &place).await;
+        }
+        match wasm_decrypt(&self.key.0, stored, &[]).await {
+            Err(error) => wasm_decrypt(&self.key.0, stored, &place).await.map_err(|_| error),
+            opened => opened,
+        }
+    }
+
+    /// Opens the database for a call that has read nothing from it yet. If the
+    /// upgrade had to wait, and another tab has done it since, this engine goes
+    /// on in the new format.
+    ///
+    /// If somebody has deleted the database, the call fails. Only a new engine
+    /// makes another: one that a running engine made would have entries in it by
+    /// the time the next account's engine comes for the name, and shut it out.
+    async fn connect(&self) -> Result<Connection, String> {
+        let name = &self.db_name;
+        match web_upgrade::open_existing(name, self.format()).await {
+            Err(NotOpened::Newer(_)) if self.format() == UNBOUND => {
+                // Unless that upgrade is just being taken back.
+                let opened = web_upgrade::open_as_it_is(name, &self.key.0, None).await;
+                let (opened, format) = opened?;
+                self.format.store(format, Ordering::Relaxed);
+                Ok(opened)
+            }
+            opened => Ok(opened?),
+        }
+    }
+
+    /// Opens the database for a call that saves what it made of an earlier read.
+    /// If the format is another one by now, somebody was there in between, and the
+    /// call has to start over.
+    async fn connect_to_save(&self) -> Result<Connection, String> {
+        let opened = web_upgrade::open_existing(&self.db_name, self.format()).await;
+        opened.map_err(|error| match error {
+            NotOpened::Newer(_) if self.format() == UNBOUND => {
+                "Another tab has upgraded the database during this call, so nothing was saved. \
+                 Call again"
+                    .to_string()
+            }
+            error => error.into(),
+        })
+    }
+
+    /// Refuses a database of another key, by its version entry. If somebody has deleted
+    /// the one this engine was created for and made another since, for the next account
+    /// for one, this engine has to keep out of it: a value saved in there with this key
+    /// would shut its owner out.
+    ///
+    /// Every upgraded database has a version entry by the time `create` returns. One
+    /// without it is just being made, and nobody can tell for whom.
+    async fn check_owner(&self, version: Option<Vec<u8>>) -> Result<(), String> {
+        match version {
+            Some(version) => self.check_version(&version).await,
+            None if self.format() == BOUND => Err(web_upgrade::DELETED.to_string()),
+            None => Ok(()),
+        }
+    }
+
+    /// Opens the version entry, which no other key does.
+    async fn check_version(&self, stored: &[u8]) -> Result<(), String> {
+        let plain = self.open_value(WASM_META_KEY, stored).await?;
+        let version = <[u8; 4]>::try_from(&plain[..]).map(u32::from_be_bytes).map_err(|_| {
+            format!("Corrupt schema version: expected 4 bytes, got {}", plain.len())
+        })?;
+        if !(self.format()..=BOUND).contains(&version) {
+            return Err(format!("Corrupt schema version: {version}"));
+        }
+        Ok(())
     }
 
     /// Write the schema version to the reserved WASM_META_KEY in mls_storage.
-    async fn idb_write_schema_version(&self, version: u32) -> Result<(), String> {
-        use idb::TransactionMode;
-        use js_sys::Uint8Array;
-
-        // Pre-encrypt before opening transaction (IDB auto-commits on idle).
-        let enc_version = wasm_encrypt(&self.key.0, &version.to_be_bytes()).await?;
-
-        let db = self.idb_open().await?;
-        let txn = db
-            .transaction(&["mls_storage"], TransactionMode::ReadWrite)
-            .map_err(|e| format!("transaction failed: {e}"))?;
-        let store = txn
-            .object_store("mls_storage")
-            .map_err(|e| format!("object_store failed: {e}"))?;
-
-        let js_key = Uint8Array::from(WASM_META_KEY);
-        let js_val = Uint8Array::from(enc_version.as_slice());
-        store
-            .put(&js_val, Some(&js_key.into()))
-            .map_err(|e| format!("put schema_version failed: {e}"))?
+    async fn idb_write_schema_version(&self) -> Result<(), String> {
+        let version = StorageUpdates {
+            upserts: vec![(WASM_META_KEY.to_vec(), self.format().to_be_bytes().to_vec())],
+            deletes: Vec::new(),
+        };
+        self.write_all(version, Vec::new())
             .await
-            .map_err(|e| format!("put schema_version.await failed: {e}"))?;
-
-        txn.commit()
-            .map_err(|e| format!("commit schema_version failed: {e}"))?
-            .await
-            .map_err(|e| format!("commit schema_version.await failed: {e}"))?;
-
-        db.close();
-        Ok(())
+            .map_err(|e| format!("Failed to save the schema version: {e}"))
     }
 
     /// Load all global entries (key starts with a global label prefix).
     pub async fn load_global(&self) -> Result<Vec<(Vec<u8>, Vec<u8>)>, String> {
-        let all = self.idb_get_all().await?;
+        let (version, all) = self.idb_get_all().await?;
+        self.check_owner(version).await?;
         let mut result = Vec::new();
         for (k, enc_v) in all {
             if is_global_key(&k) {
-                let v = wasm_decrypt(&self.key.0, &enc_v).await?;
+                let v = self.open_value(&k, &enc_v).await?;
                 result.push((k, v));
             }
         }
@@ -917,26 +1043,26 @@ impl EncryptedDb {
     /// Since OpenMLS storage keys are opaque, we must load everything and filter by prefix.
     /// For WASM with typical MLS group sizes this is efficient enough.
     pub async fn load_for_group(&self, _group_id: &[u8]) -> Result<Vec<(Vec<u8>, Vec<u8>)>, String> {
-        let all = self.idb_get_all().await?;
+        let (version, all) = self.idb_get_all().await?;
+        self.check_owner(version).await?;
         let mut result = Vec::new();
         for (k, enc_v) in all {
             // On WASM we load everything — the SnapshotStorageProvider only
             // accesses keys relevant to its operations.
-            let v = wasm_decrypt(&self.key.0, &enc_v).await?;
+            let v = self.open_value(&k, &enc_v).await?;
             result.push((k, v));
         }
         Ok(result)
     }
 
-    /// The key of every entry whose key starts with `prefix`. Values are not
-    /// read, so none is decrypted: IDB keys are stored in the clear.
+    /// The key of every entry whose key starts with `prefix`. Their values are not
+    /// read: IDB keys are stored in the clear.
     pub async fn keys_with_prefix(&self, prefix: &[u8]) -> Result<Vec<Vec<u8>>, String> {
-        Ok(self
-            .idb_get_all_keys()
-            .await?
-            .into_iter()
-            .filter(|key| key.starts_with(prefix))
-            .collect())
+        let connection = self.connect().await?;
+        let mut keys = idb_get_all_keys(&connection).await?;
+        self.check_owner(idb_get_version(&connection).await?).await?;
+        keys.retain(|key| key.starts_with(prefix));
+        Ok(keys)
     }
 
     /// Save updates (upserts + deletes).
@@ -963,8 +1089,7 @@ impl EncryptedDb {
         // Collected before the write transaction opens: an IDB transaction
         // auto-commits as soon as the event loop goes idle, so no await may
         // happen inside it.
-        let purge: Vec<Vec<u8>> = self
-            .idb_get_all_keys()
+        let purge: Vec<Vec<u8>> = idb_get_all_keys(&self.connect_to_save().await?)
             .await?
             .into_iter()
             .filter(|key| {
@@ -980,52 +1105,51 @@ impl EncryptedDb {
         updates: StorageUpdates,
         purge: Vec<Vec<u8>>,
     ) -> Result<(), String> {
-        use idb::TransactionMode;
-        use js_sys::Uint8Array;
-        use wasm_bindgen::JsValue;
-
-        // Pre-encrypt all values before opening the transaction.
-        // IDB transactions auto-commit when the event loop is idle, so we must
-        // avoid any await (like crypto.subtle) between transaction open and commit.
-        let mut encrypted_upserts = Vec::with_capacity(updates.upserts.len());
+        // Everything is encrypted and in the browser's memory before the
+        // transaction opens. IDB transactions auto-commit when the event loop is
+        // idle, so there must be no await in them but for their own requests
+        // (like `crypto.subtle`), and a failure half way would leave a half.
+        let mut puts: Vec<(JsValue, Uint8Array)> = Vec::with_capacity(updates.upserts.len());
         for (key, value) in &updates.upserts {
-            let enc_value = wasm_encrypt(&self.key.0, value).await?;
-            encrypted_upserts.push((key, enc_value));
+            let sealed = self.seal(key, value).await?;
+            puts.push((Uint8Array::from(&key[..]).into(), Uint8Array::from(&sealed[..])));
         }
+        let deletes: Vec<JsValue> = updates
+            .deletes
+            .iter()
+            .chain(&purge)
+            .map(|key| Uint8Array::from(&key[..]).into())
+            .collect();
 
-        let db = self.idb_open().await?;
-        let txn = db
-            .transaction(&["mls_storage"], TransactionMode::ReadWrite)
-            .map_err(|e| format!("transaction failed: {e}"))?;
-        let store = txn
-            .object_store("mls_storage")
-            .map_err(|e| format!("object_store failed: {e}"))?;
-
-        for (key, enc_value) in &encrypted_upserts {
-            let js_key = Uint8Array::from(key.as_slice());
-            let js_val = Uint8Array::from(enc_value.as_slice());
-            store
-                .put(&js_val, Some(&js_key.into()))
-                .map_err(|e| format!("put failed: {e}"))?
-                .await
-                .map_err(|e| format!("put.await failed: {e}"))?;
+        let connection = self.connect_to_save().await?;
+        let txn = connection.write()?;
+        let written: Result<(), String> = async {
+            let store = txn
+                .object_store("mls_storage")
+                .map_err(|e| format!("object_store failed: {e}"))?;
+            for (key, value) in &puts {
+                store
+                    .put(value, Some(key))
+                    .map_err(|e| format!("put failed: {e}"))?
+                    .await
+                    .map_err(|e| format!("put.await failed: {e}"))?;
+            }
+            for key in deletes {
+                store
+                    .delete(key)
+                    .map_err(|e| format!("delete failed: {e}"))?
+                    .await
+                    .map_err(|e| format!("delete.await failed: {e}"))?;
+            }
+            Ok(())
         }
-
-        for key in updates.deletes.iter().chain(purge.iter()) {
-            let js_key: JsValue = Uint8Array::from(key.as_slice()).into();
-            store
-                .delete(js_key)
-                .map_err(|e| format!("delete failed: {e}"))?
-                .await
-                .map_err(|e| format!("delete.await failed: {e}"))?;
+        .await;
+        if written.is_err() {
+            // Or the browser would save what came before the failure.
+            let _ = txn.abort();
+            return written;
         }
-
-        txn.commit()
-            .map_err(|e| format!("commit failed: {e}"))?
-            .await
-            .map_err(|e| format!("commit.await failed: {e}"))?;
-        db.close();
-        Ok(())
+        Self::idb_commit(txn).await
     }
 
     /// Close the database. On WASM, this is a no-op (IDB connections are per-operation).
@@ -1035,110 +1159,118 @@ impl EncryptedDb {
 
     // -- IDB helpers --
 
-    async fn idb_open(&self) -> Result<idb::Database, String> {
-        use idb::{DatabaseEvent, Factory, ObjectStoreParams};
-
-        let factory = Factory::new().map_err(|e| format!("Factory::new failed: {e}"))?;
-        let mut open_req = factory
-            .open(&self.db_name, Some(IDB_STRUCTURAL_VERSION))
-            .map_err(|e| format!("Factory::open failed: {e}"))?;
-
-        open_req.on_upgrade_needed(|event| {
-            let db = event.database().unwrap();
-            if !db.store_names().contains(&"mls_storage".to_string()) {
-                let params = ObjectStoreParams::new();
-                db.create_object_store("mls_storage", params).unwrap();
-            }
-        });
-
-        open_req
+    /// Commit a write transaction, and fail unless the browser saved it.
+    ///
+    /// Awaiting the commit is not enough. That the disk or the origin's quota
+    /// is full can show only now, after every `put` has succeeded: the browser
+    /// then rolls the transaction back and fires `abort` and no `error`, which
+    /// `idb` returns as `Ok(TransactionResult::Aborted)`. A caller that is not
+    /// told goes on as if its state were stored, and hands out a message or a
+    /// commit made from it.
+    async fn idb_commit(txn: idb::Transaction) -> Result<(), String> {
+        // `commit` takes the transaction, and only the transaction knows why it
+        // was rolled back.
+        let handle = wasm_bindgen::JsValue::from(txn);
+        let result = idb::Transaction::try_from(handle.clone())
+            .map_err(|e| format!("transaction handle failed: {e}"))?
+            .commit()
+            .map_err(|e| format!("commit failed: {e}"))?
             .await
-            .map_err(|e| format!("open_request.await failed: {e}"))
-    }
-
-    async fn idb_get_all(&self) -> Result<Vec<(Vec<u8>, Vec<u8>)>, String> {
-        use idb::TransactionMode;
-        use js_sys::Uint8Array;
-
-        let db = self.idb_open().await?;
-        let txn = db
-            .transaction(&["mls_storage"], TransactionMode::ReadOnly)
-            .map_err(|e| format!("transaction failed: {e}"))?;
-        let store = txn
-            .object_store("mls_storage")
-            .map_err(|e| format!("object_store failed: {e}"))?;
-
-        let keys = store
-            .get_all_keys(None, None)
-            .map_err(|e| format!("get_all_keys failed: {e}"))?
-            .await
-            .map_err(|e| format!("get_all_keys.await failed: {e}"))?;
-
-        let mut result = Vec::with_capacity(keys.len());
-        for js_key in &keys {
-            let key_array = Uint8Array::new(js_key);
-            let key = key_array.to_vec();
-            // Skip the reserved metadata key — not MLS data.
-            if key == WASM_META_KEY {
-                continue;
-            }
-            let js_val = store
-                .get(js_key.clone())
-                .map_err(|e| format!("get failed: {e}"))?
-                .await
-                .map_err(|e| format!("get.await failed: {e}"))?;
-            if let Some(val) = js_val {
-                let val_array = Uint8Array::new(&val);
-                result.push((key, val_array.to_vec()));
-            }
+            .map_err(|e| format!("commit.await failed: {e}"))?;
+        if result.is_committed() {
+            return Ok(());
         }
-
-        db.close();
-        Ok(result)
+        let reason = idb::Transaction::try_from(handle)
+            .ok()
+            .and_then(|txn| txn.error())
+            .map_or_else(|| "it gave no reason".to_string(), |e| format!("{e:?}"));
+        Err(format!("the browser rolled the write back and saved none of it: {reason}"))
     }
 
-    async fn idb_get_all_keys(&self) -> Result<Vec<Vec<u8>>, String> {
-        use idb::TransactionMode;
-        use js_sys::Uint8Array;
-
-        let db = self.idb_open().await?;
-        let txn = db
-            .transaction(&["mls_storage"], TransactionMode::ReadOnly)
-            .map_err(|e| format!("transaction failed: {e}"))?;
-        let store = txn
-            .object_store("mls_storage")
-            .map_err(|e| format!("object_store failed: {e}"))?;
-
-        let keys = store
+    /// The version entry, if there is one, and all others, as they are stored.
+    async fn idb_get_all(&self) -> Result<(Option<Vec<u8>>, Vec<(Vec<u8>, Vec<u8>)>), String> {
+        let connection = self.connect().await?;
+        let store = connection.read()?;
+        let names = store
             .get_all_keys(None, None)
             .map_err(|e| format!("get_all_keys failed: {e}"))?
             .await
             .map_err(|e| format!("get_all_keys.await failed: {e}"))?;
 
-        let result = keys
-            .iter()
-            .map(|js_key| Uint8Array::new(js_key).to_vec())
-            .filter(|key| key.as_slice() != WASM_META_KEY)
-            .collect();
-        db.close();
-        Ok(result)
+        let mut result = Vec::with_capacity(names.len());
+        let mut version = None;
+        for name in names {
+            let key = Uint8Array::new(&name).to_vec();
+            let Some(stored) = idb_get(&store, name).await? else { continue };
+            // The reserved metadata key is not MLS data.
+            if key == WASM_META_KEY { version = Some(stored) } else { result.push((key, stored)) }
+        }
+        Ok((version, result))
     }
+}
+
+/// The version entry, as it is stored. A new database has none, nor has one of a
+/// release before 1.2.0.
+#[cfg(target_arch = "wasm32")]
+async fn idb_get_version(connection: &Connection) -> Result<Option<Vec<u8>>, String> {
+    idb_get(&connection.read()?, Uint8Array::from(WASM_META_KEY).into()).await
+}
+
+/// The names of all entries but the reserved one.
+#[cfg(target_arch = "wasm32")]
+async fn idb_get_all_keys(connection: &Connection) -> Result<Vec<Vec<u8>>, String> {
+    let names = connection
+        .read()?
+        .get_all_keys(None, None)
+        .map_err(|e| format!("get_all_keys failed: {e}"))?
+        .await
+        .map_err(|e| format!("get_all_keys.await failed: {e}"))?;
+    Ok(names
+        .iter()
+        .map(|name| Uint8Array::new(name).to_vec())
+        .filter(|key| key.as_slice() != WASM_META_KEY)
+        .collect())
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) async fn idb_get(
+    store: &idb::ObjectStore,
+    name: JsValue,
+) -> Result<Option<Vec<u8>>, String> {
+    let stored = store
+        .get(name)
+        .map_err(|e| format!("get failed: {e}"))?
+        .await
+        .map_err(|e| format!("get.await failed: {e}"))?;
+    Ok(stored.map(|stored| Uint8Array::new(&stored).to_vec()))
 }
 
 // -- WASM encryption helpers (Web Crypto API) --
 
+/// Overwrite a buffer of the browser's that holds a secret in the clear. Left to
+/// the garbage collector, it stays readable for as long as that pleases.
+///
+/// What was handed to `crypto.subtle` can be wiped as soon as the call returns:
+/// each of its methods copies its input first, before the promise is there
+/// (<https://www.w3.org/TR/WebCryptoAPI/#SubtleCrypto-method-encrypt>, step 2).
+#[cfg(target_arch = "wasm32")]
+fn wipe(buffer: &js_sys::Uint8Array) {
+    buffer.fill(0, 0, buffer.length());
+}
+
 /// Import raw key bytes as a non-extractable AES-GCM CryptoKey.
 #[cfg(target_arch = "wasm32")]
-async fn wasm_import_key(raw: &[u8]) -> Result<web_sys::CryptoKey, String> {
-    use js_sys::{Array, Object, Reflect, Uint8Array};
+pub(crate) async fn wasm_import_key(raw: &[u8]) -> Result<web_sys::CryptoKey, String> {
+    use js_sys::{Array, Object, Reflect};
     use wasm_bindgen::JsCast;
     use wasm_bindgen_futures::JsFuture;
 
+    // On any other page `subtle` is not there, whatever its type says.
     let subtle = web_sys::window()
-        .ok_or("crypto.subtle requires a secure context (HTTPS or localhost)")?
-        .crypto()
-        .map_err(|_| "crypto.subtle requires a secure context (HTTPS or localhost)")?
-        .subtle();
+        .and_then(|window| window.crypto().ok())
+        .map(|crypto| crypto.subtle())
+        .filter(|subtle| !subtle.is_undefined())
+        .ok_or("crypto.subtle requires a secure context (HTTPS or localhost)")?;
 
     // Algorithm: { name: "AES-GCM" }
     let algorithm = Object::new();
@@ -1151,9 +1283,9 @@ async fn wasm_import_key(raw: &[u8]) -> Result<web_sys::CryptoKey, String> {
     usages.push(&"decrypt".into());
 
     let key_data = Uint8Array::from(raw);
-    let promise = subtle
-        .import_key_with_object("raw", &key_data.into(), &algorithm, false, &usages)
-        .map_err(|e| format!("importKey failed: {e:?}"))?;
+    let promise = subtle.import_key_with_object("raw", &key_data, &algorithm, false, &usages);
+    wipe(&key_data);
+    let promise = promise.map_err(|e| format!("importKey failed: {e:?}"))?;
     let result = JsFuture::from(promise)
         .await
         .map_err(|e| format!("importKey promise rejected: {e:?}"))?;
@@ -1163,11 +1295,25 @@ async fn wasm_import_key(raw: &[u8]) -> Result<web_sys::CryptoKey, String> {
         .map_err(|e| format!("importKey result is not CryptoKey: {e:?}"))
 }
 
+/// What `crypto.subtle` encrypts and decrypts with. `place` is what the value is
+/// for, besides the key (`web_upgrade::place_of`), or nothing.
+#[cfg(target_arch = "wasm32")]
+fn wasm_params(iv: &[u8], place: &[u8]) -> web_sys::AesGcmParams {
+    let params = web_sys::AesGcmParams::new("AES-GCM", &Uint8Array::from(iv));
+    if !place.is_empty() {
+        params.set_additional_data(&Uint8Array::from(place));
+    }
+    params
+}
+
 /// Encrypt plaintext with AES-256-GCM via `crypto.subtle`.
 /// Output format: `[12-byte IV || ciphertext + 16-byte tag]`.
 #[cfg(target_arch = "wasm32")]
-async fn wasm_encrypt(key: &web_sys::CryptoKey, plaintext: &[u8]) -> Result<Vec<u8>, String> {
-    use js_sys::Uint8Array;
+async fn wasm_encrypt(
+    key: &web_sys::CryptoKey,
+    plaintext: &[u8],
+    place: &[u8],
+) -> Result<Vec<u8>, String> {
     use wasm_bindgen::JsCast;
     use wasm_bindgen_futures::JsFuture;
 
@@ -1175,7 +1321,7 @@ async fn wasm_encrypt(key: &web_sys::CryptoKey, plaintext: &[u8]) -> Result<Vec<
     let mut iv = [0u8; 12];
     getrandom::fill(&mut iv).map_err(|e| format!("getrandom failed: {e}"))?;
 
-    let params = web_sys::AesGcmParams::new("AES-GCM", &Uint8Array::from(&iv[..]));
+    let params = wasm_params(&iv, place);
     let subtle = web_sys::window()
         .ok_or("window unavailable")?
         .crypto()
@@ -1183,9 +1329,9 @@ async fn wasm_encrypt(key: &web_sys::CryptoKey, plaintext: &[u8]) -> Result<Vec<
         .subtle();
 
     let data = Uint8Array::from(plaintext);
-    let promise = subtle
-        .encrypt_with_object_and_buffer_source(&params, key, &data)
-        .map_err(|e| format!("encrypt failed: {e:?}"))?;
+    let promise = subtle.encrypt_with_object_and_buffer_source(&params, key, &data);
+    wipe(&data);
+    let promise = promise.map_err(|e| format!("encrypt failed: {e:?}"))?;
     let result = JsFuture::from(promise)
         .await
         .map_err(|e| format!("encrypt promise rejected: {e:?}"))?;
@@ -1200,8 +1346,11 @@ async fn wasm_encrypt(key: &web_sys::CryptoKey, plaintext: &[u8]) -> Result<Vec<
 /// Decrypt ciphertext with AES-256-GCM via `crypto.subtle`.
 /// Input format: `[12-byte IV || ciphertext + 16-byte tag]`.
 #[cfg(target_arch = "wasm32")]
-async fn wasm_decrypt(key: &web_sys::CryptoKey, data: &[u8]) -> Result<Vec<u8>, String> {
-    use js_sys::Uint8Array;
+pub(crate) async fn wasm_decrypt(
+    key: &web_sys::CryptoKey,
+    data: &[u8],
+    place: &[u8],
+) -> Result<Vec<u8>, String> {
     use wasm_bindgen::JsCast;
     use wasm_bindgen_futures::JsFuture;
 
@@ -1210,7 +1359,7 @@ async fn wasm_decrypt(key: &web_sys::CryptoKey, data: &[u8]) -> Result<Vec<u8>, 
     }
     let (iv_bytes, ciphertext) = data.split_at(12);
 
-    let params = web_sys::AesGcmParams::new("AES-GCM", &Uint8Array::from(iv_bytes));
+    let params = wasm_params(iv_bytes, place);
     let subtle = web_sys::window()
         .ok_or("window unavailable")?
         .crypto()
@@ -1226,7 +1375,9 @@ async fn wasm_decrypt(key: &web_sys::CryptoKey, data: &[u8]) -> Result<Vec<u8>, 
         .map_err(|e| format!("decrypt failed: {e:?}"))?;
 
     let pt_array = Uint8Array::new(&result.unchecked_into::<js_sys::ArrayBuffer>());
-    Ok(pt_array.to_vec())
+    let plaintext = pt_array.to_vec();
+    wipe(&pt_array);
+    Ok(plaintext)
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -1264,7 +1415,7 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_file(&self.path);
             // Rollback journals are named "<database>-journal". SQLite removes
-            // one on commit; this only catches a run that died mid-write.
+            // one when the connection closes; this catches a run that died.
             let _ = std::fs::remove_file(std::path::PathBuf::from(format!(
                 "{}-journal",
                 self.path.display()
@@ -1326,13 +1477,22 @@ mod tests {
     }
 
     #[test]
-    fn raw_key_pragma_uses_sqlcipher_raw_key_form() {
-        let pragma = raw_key_pragma(&[0xab; 32]);
-        // Exactly "x'" + 64 hex digits + "'" (67 chars). Any other shape and
-        // SQLCipher treats the value as a passphrase to run through PBKDF2
-        // instead of using the caller's key directly.
-        assert_eq!(pragma.len(), 67);
-        assert_eq!(pragma.as_str(), format!("x'{}'", "ab".repeat(32)));
+    fn the_key_statement_uses_sqlcipher_raw_key_form() {
+        let sql = key_statement(&[0xab; 32]);
+        // Between the double quotes exactly "x'" + 64 hex digits + "'". Any
+        // other shape and SQLCipher treats the value as a passphrase to run
+        // through PBKDF2 instead of using the caller's key directly.
+        assert_eq!(sql.as_str(), format!("PRAGMA key = \"x'{}'\";", "ab".repeat(32)));
+        assert_eq!(sql.capacity(), sql.len(), "it never had to move");
+    }
+
+    #[test]
+    fn a_key_of_another_length_is_refused_with_its_length() {
+        let error = open_error(
+            block_on(EncryptedDb::open(":memory:".to_string(), vec![0x5a; 16])),
+            "a key of 16 bytes must not open a database",
+        );
+        assert_eq!(error, "encryption_key must be 32 bytes, got 16");
     }
 
     #[test]
@@ -1402,16 +1562,77 @@ mod tests {
         };
         block_on(db.save_updates(updates, Some(b"group-a"))).expect("save");
 
-        // Deleting the group writes its final state and purges its rows at once.
-        let final_state = StorageUpdates {
+        // The deletions and the purge of what else is filed under the group are
+        // one transaction.
+        let deletions = StorageUpdates {
             upserts: Vec::new(),
             deletes: vec![b"Tree/group-a".to_vec()],
         };
-        block_on(db.save_updates_and_purge_group(final_state, b"group-a")).expect("purge");
+        block_on(db.save_updates_and_purge_group(deletions, b"group-a")).expect("purge");
 
         let remaining = block_on(db.load_for_group(b"group-a")).expect("load");
         assert_eq!(remaining.len(), 1);
         assert_eq!(remaining[0].0, b"KeyPackage/global");
+    }
+
+    #[test]
+    fn opening_deletes_the_signature_keys_earlier_releases_stored() {
+        let temp = TempDb::new("signers");
+        let others: [&[u8]; 4] =
+            [b"KeyPackage/kept", b"Psk/kept", b"SignatureKeyPais", b"SignatureKeyPai"];
+        let db = open_db(temp.as_str()).expect("open");
+        for key in [&b"SignatureKeyPair[1]"[..], b"SignatureKeyPair", b"SignatureKeyPair\xff\xff"]
+            .iter()
+            .chain(&others)
+        {
+            store(&db, key, b"value");
+        }
+        drop(db);
+
+        let db = open_db(temp.as_str()).expect("reopen");
+        let mut left: Vec<Vec<u8>> =
+            db.rows_with_group_column().into_iter().map(|(key, _)| key).collect();
+        left.sort();
+        assert_eq!(left, [others[0], others[1], others[3], others[2]]);
+    }
+
+    /// Reading a group needs no index of keys, and deleting the signature keys
+    /// does. So a page of that index that is damaged must not cost the groups
+    /// anything: SQLCipher refuses everything on a connection that has read a
+    /// damaged page.
+    #[test]
+    fn a_damaged_page_met_while_deleting_leaves_the_groups_readable() {
+        const PAGE: usize = 4096;
+        let temp = TempDb::new("damaged");
+        let db = open_db(temp.as_str()).expect("open");
+        store(&db, b"SignatureKeyPair[1]", b"value");
+        let group = StorageUpdates {
+            upserts: vec![(b"Tree/group".to_vec(), b"value".to_vec())],
+            deletes: Vec::new(),
+        };
+        block_on(db.save_updates(group, Some(b"group"))).expect("save");
+        let index: usize = db
+            .conn
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT rootpage FROM sqlite_master WHERE name = 'sqlite_autoindex_mls_storage_1'",
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .expect("the index of the keys")
+            .try_into()
+            .expect("a page number");
+        drop(db);
+        let mut file = std::fs::read(&temp.path).expect("read the database");
+        file[(index - 1) * PAGE + PAGE / 2] ^= 1;
+        std::fs::write(&temp.path, file).expect("damage the page");
+
+        let db = open_db(temp.as_str()).expect("the damage is no reason to refuse it");
+        let rows = block_on(db.load_for_group(b"group")).expect("the group reads");
+        assert_eq!(rows.len(), 2, "its own row, and the key that could not be deleted");
+        // The page is damaged indeed.
+        block_on(db.keys_with_prefix(b"SignatureKeyPair")).expect_err("the index does not read");
     }
 
     #[test]
@@ -1433,9 +1654,36 @@ mod tests {
         assert_eq!(text("locking_mode"), "exclusive", "single writer");
         assert_eq!(text("cipher_memory_security"), "1", "wipe SQLCipher buffers");
         assert_eq!(number("synchronous"), 2, "synchronous must be FULL");
+        assert_eq!(number("journal_size_limit"), 0, "old pages must not stay");
         // fullfsync stays off on purpose — see `apply_pragmas`. Asserted so
         // that turning it on becomes a deliberate change with a test to update.
         assert_eq!(number("fullfsync"), 0, "fullfsync costs 16 ms per operation");
+    }
+
+    #[test]
+    fn the_journal_is_empty_between_operations() {
+        // Without `journal_size_limit` this file holds the pages the operation
+        // has just changed, as they were before it.
+        let temp = TempDb::new("journal");
+        let db = open_db(temp.as_str()).expect("open");
+        let journal = || {
+            // Exclusive locking keeps the file. Were it gone, or somewhere else,
+            // an empty one would prove nothing.
+            std::fs::metadata(format!("{}-journal", temp.as_str()))
+                .expect("the journal stays while the database is open")
+                .len()
+        };
+
+        store(&db, b"EncryptionKeyPair/spent", &[0x5a; 6000]);
+        assert_eq!(journal(), 0, "after a write");
+
+        let delete = StorageUpdates {
+            upserts: Vec::new(),
+            deletes: vec![b"EncryptionKeyPair/spent".to_vec()],
+        };
+        block_on(db.save_updates(delete, None)).expect("delete");
+        assert_eq!(journal(), 0, "after a deletion");
+        assert!(block_on(db.load_global()).expect("load").is_empty());
     }
 
     #[test]
@@ -1458,12 +1706,10 @@ mod tests {
     /// its own. `open` layers the sidecar over this; these tests need the
     /// connection-level mechanism in isolation to attribute a refusal to it.
     fn keyed_connection(path: &str) -> rusqlite::Connection {
-        let conn = rusqlite::Connection::open(path).expect("open connection");
+        let conn = connect(path).expect("open connection");
         conn.execute_batch("PRAGMA cipher_memory_security = ON;")
             .expect("cipher_memory_security");
-        let pragma = raw_key_pragma(&[0x5a; 32]);
-        conn.pragma_update(None, "key", pragma.as_str())
-            .expect("set key");
+        conn.execute_batch(&key_statement(&[0x5a; 32])).expect("set key");
         conn
     }
 
@@ -1671,15 +1917,10 @@ mod tests {
     fn plant_wal(target: &TempDb, page_size: u32) {
         let header = std::fs::read(&target.path).expect("read the target");
         let donor = TempDb::new("wal_donor");
-        let conn = rusqlite::Connection::open(donor.as_str()).expect("open the donor");
+        let conn = connect(donor.as_str()).expect("open the donor");
         // SQLCipher's raw key with an explicit salt: "x'<key><salt>'".
-        let mut key = raw_key_pragma(&[0x5a; 32]);
-        key.pop();
-        for byte in &header[..16] {
-            key.push_str(&format!("{byte:02x}"));
-        }
-        key.push('\'');
-        conn.pragma_update(None, "key", key.as_str())
+        let salt: String = header[..16].iter().map(|byte| format!("{byte:02x}")).collect();
+        conn.execute_batch(&format!("PRAGMA key = \"x'{}{salt}'\";", "5a".repeat(32)))
             .expect("set the key and salt");
         conn.execute_batch(&format!(
             "PRAGMA cipher_page_size = {page_size};
@@ -1699,12 +1940,12 @@ mod tests {
 
     #[test]
     fn a_planted_wal_with_smaller_pages_fails_authentication() {
-        // RUSTSEC-2026-0459 (CVE-2026-119375): before 3.54.0, SQLite read a WAL
-        // frame smaller than the database's page into the page buffer and left
-        // the rest of it uninitialized. The SQLCipher this crate bundles is on
-        // SQLite 3.46.1. A log next to the database is read whatever journal
-        // mode the file is in, from the first read on: the key check in `open`,
-        // before `apply_pragmas` leaves WAL mode.
+        // A log next to the database is read whatever journal mode the file is
+        // in, from the first read on: the key check in `open`, before
+        // `apply_pragmas` leaves WAL mode. Until 3.54.0, SQLite read a frame
+        // smaller than the database's page into the page buffer and left the
+        // rest of it uninitialized (RUSTSEC-2026-0459 and -0502). The SQLite
+        // bundled here zeroes the rest.
         //
         // The control: a log with the database's own key, salt and page size is
         // read, authenticated and applied. Without it, the refusal below could
@@ -1725,8 +1966,8 @@ mod tests {
         drop(db);
 
         // The same key and salt with smaller pages. SQLCipher keeps each page's
-        // IV and HMAC at its end, so they lie in the part the frame leaves
-        // stale, and the page fails authentication before any of it reaches a
+        // IV and HMAC at its end, so they lie in the part the frame does not
+        // fill, and the page fails authentication before any of it reaches a
         // query.
         let target = TempDb::new("planted_wal_small_pages");
         let db = open_db(target.as_str()).expect("create the database");
@@ -1756,6 +1997,7 @@ mod tests {
 #[cfg(all(test, target_arch = "wasm32"))]
 mod web_tests {
     use super::*;
+    use wasm_bindgen::{JsCast, JsValue};
     use wasm_bindgen_test::{wasm_bindgen_test, wasm_bindgen_test_configure};
 
     wasm_bindgen_test_configure!(run_in_browser);
@@ -1766,9 +2008,9 @@ mod web_tests {
     /// `run_migrations` holds the cross-tab lock, so this is the shape that
     /// would deadlock if the lock were taken twice on one path or never
     /// released: the second open queues behind the first and must still
-    /// finish. It also executes the whole Web open path — `crypto.subtle`
-    /// key import, the round-trip key validation, the IndexedDB upgrade and
-    /// both migration phases — none of which any host-side test can reach.
+    /// finish. It also executes the whole Web open path of a new database:
+    /// `crypto.subtle` key import, the round-trip key validation, and the version
+    /// entry. No host-side test can reach any of it.
     #[wasm_bindgen_test]
     async fn concurrent_opens_of_one_database_both_finish() {
         let name = format!("openmls_frb_test_db_{}", js_sys::Date::now() as u64);
@@ -1788,5 +2030,172 @@ mod web_tests {
             .await
             .expect("the migration lock must be released when open returns");
         assert!(after.is_held(), "this browser must expose navigator.locks");
+    }
+
+    #[wasm_bindgen_test]
+    async fn opening_deletes_the_signature_keys_earlier_releases_stored() {
+        let name = format!("openmls_frb_test_signers_{}", js_sys::Date::now() as u64);
+        let open = || EncryptedDb::open(name.clone(), vec![7u8; 32]);
+        let row = |key: &[u8]| (key.to_vec(), b"value".to_vec());
+
+        let db = open().await.expect("open");
+        let stored = StorageUpdates {
+            upserts: vec![row(b"SignatureKeyPair[1]"), row(b"KeyPackage/kept"), row(b"Psk/kept")],
+            deletes: Vec::new(),
+        };
+        db.save_updates(stored, None).await.expect("save");
+
+        // A browser that cannot delete them must not keep the database shut.
+        let end = roll_back_writes_to(&name);
+        let refused = open().await;
+        end.call0(&JsValue::NULL).expect("restore commit");
+        let keys = |db: EncryptedDb| async move {
+            let mut keys = db.keys_with_prefix(b"").await.expect("keys");
+            keys.sort();
+            keys
+        };
+        assert_eq!(keys(refused.expect("opens all the same")).await.len(), 3);
+
+        let left = keys(open().await.expect("reopen")).await;
+        assert_eq!(left, [b"KeyPackage/kept".to_vec(), b"Psk/kept".to_vec()]);
+    }
+
+    /// Has `crypto.subtle` note every buffer that holds something in the clear:
+    /// what it is given to import or to encrypt, and what it returns decrypted.
+    /// The object this returns counts the ones that held a value (`seen`), those
+    /// that still do (`left`), and ends it (`end`).
+    fn watch_the_clear() -> impl Fn(&str, &[u8]) -> f64 {
+        let watch = js_sys::Function::new_no_args(
+            "const subtle = SubtleCrypto.prototype, { importKey, encrypt, decrypt } = subtle;
+             const noted = [];
+             const note = (data) => {
+               const now = ArrayBuffer.isView(data)
+                 ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+                 : new Uint8Array(data);
+               noted.push({ then: now.slice(), now });
+             };
+             subtle.importKey = function (format, data, ...rest) {
+               note(data);
+               return importKey.call(this, format, data, ...rest);
+             };
+             subtle.encrypt = function (algorithm, key, data) {
+               note(data);
+               return encrypt.call(this, algorithm, key, data);
+             };
+             subtle.decrypt = async function (...given) {
+               const data = await decrypt.apply(this, given);
+               note(data);
+               return data;
+             };
+             const holds = (data, value) => ` ${data} `.includes(` ${value} `);
+             const count = (which, value) => noted
+               .filter((one) => holds(one[which].join(' '), value.join(' '))).length;
+             return {
+               seen: (value) => count('then', value),
+               left: (value) => count('now', value),
+               end: () => { Object.assign(subtle, { importKey, encrypt, decrypt }); return 0; },
+             };",
+        )
+        .call0(&JsValue::NULL)
+        .expect("watch crypto.subtle");
+        move |what, value| {
+            js_sys::Reflect::get(&watch, &what.into())
+                .expect("a function of the watch's")
+                .unchecked_into::<js_sys::Function>()
+                .call1(&watch, &js_sys::Uint8Array::from(value))
+                .expect(what)
+                .as_f64()
+                .expect("a number")
+        }
+    }
+
+    /// The encryption key and every stored value pass through buffers of the
+    /// browser's. None of them keeps what it held.
+    #[wasm_bindgen_test]
+    async fn no_secret_is_left_in_the_browsers_buffers() {
+        // Like no other test's, because the tests share a page.
+        let key: Vec<u8> = (100..132).collect();
+        let secret = b"a secret that only this test stores";
+        let name = format!("openmls_frb_test_wipe_{}", js_sys::Date::now() as u64);
+
+        let watch = watch_the_clear();
+        let db = EncryptedDb::open(name, key.clone()).await.expect("open");
+        let stored = StorageUpdates {
+            upserts: vec![(b"KeyPackage/wipe".to_vec(), secret.to_vec())],
+            deletes: Vec::new(),
+        };
+        db.save_updates(stored, None).await.expect("save");
+        assert_eq!(db.load_global().await.expect("load")[0].1, secret);
+        watch("end", &[]);
+
+        for (what, value, times) in
+            [("the key", key.as_slice(), 1.0), ("the value", secret.as_slice(), 2.0)]
+        {
+            assert_eq!(watch("seen", value), times, "{what} went through the browser");
+            assert_eq!(watch("left", value), 0.0, "{what} is still in a buffer of its");
+        }
+    }
+
+    #[wasm_bindgen_test]
+    async fn a_key_of_another_length_is_refused_with_its_length() {
+        let error = EncryptedDb::open("never_opened".to_string(), vec![7u8; 16]).await.err();
+        assert_eq!(error.as_deref(), Some("encryption_key must be 32 bytes, got 16"));
+    }
+
+    /// Has the browser roll back every write to the database `name`, the way it
+    /// does when the disk or the origin's quota turns out to be full: each `put`
+    /// succeeds, and the transaction is aborted when it commits. Returns the
+    /// function that ends this. For one database, because the tests share a page.
+    fn roll_back_writes_to(name: &str) -> js_sys::Function {
+        js_sys::Function::new_with_args(
+            "name",
+            "const prototype = IDBTransaction.prototype, commit = prototype.commit;
+             prototype.commit = function () {
+               return this.db.name === name ? this.abort() : commit.call(this);
+             };
+             return () => { prototype.commit = commit; };",
+        )
+        .call1(&JsValue::NULL, &name.into())
+        .expect("replace IDBTransaction.commit")
+        .unchecked_into()
+    }
+
+    /// A write the browser rolled back has to fail. The caller would otherwise
+    /// hand out a message or a commit whose state was never stored.
+    #[wasm_bindgen_test]
+    async fn a_write_the_browser_rolls_back_fails() {
+        let name = format!("openmls_frb_test_full_{}", js_sys::Date::now() as u64);
+        let open = || EncryptedDb::open(name.clone(), vec![7u8; 32]);
+        let value = |v: &[u8]| StorageUpdates {
+            upserts: vec![(b"KeyPackage/full".to_vec(), v.to_vec())],
+            deletes: Vec::new(),
+        };
+        let refused = |what: &str, result: Result<(), String>| {
+            let error = result.err().unwrap_or_else(|| panic!("{what} was reported as saved"));
+            assert!(error.contains("rolled the write back"), "{what}: {error}");
+        };
+
+        // The first write of a new database is its schema version.
+        let end = roll_back_writes_to(&name);
+        refused("the schema version", open().await.map(|_| ()));
+        end.call0(&JsValue::NULL).expect("restore commit");
+
+        let db = open().await.expect("open once there is room");
+        db.save_updates(value(b"first"), None).await.expect("save");
+
+        let end = roll_back_writes_to(&name);
+        refused("an update", db.save_updates(value(b"second"), None).await);
+        let delete = StorageUpdates {
+            upserts: Vec::new(),
+            deletes: vec![b"KeyPackage/full".to_vec()],
+        };
+        refused("a deletion", db.save_updates(delete, None).await);
+        end.call0(&JsValue::NULL).expect("restore commit");
+
+        // Nothing of either was kept, and the database goes on working.
+        let stored = || async { db.load_global().await.expect("load") };
+        assert_eq!(stored().await, vec![(b"KeyPackage/full".to_vec(), b"first".to_vec())]);
+        db.save_updates(value(b"second"), None).await.expect("save again");
+        assert_eq!(stored().await, vec![(b"KeyPackage/full".to_vec(), b"second".to_vec())]);
     }
 }

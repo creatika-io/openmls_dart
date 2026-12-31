@@ -185,7 +185,7 @@ void main() {
             credentials: Uint16List(0),
           ),
         ),
-        refusedAsUnsupported,
+        throwsA(contains('Ciphersuite 0x0002 is not one this build runs')),
       );
     });
 

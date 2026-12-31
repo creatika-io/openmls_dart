@@ -4,24 +4,28 @@ use openmls::prelude::*;
 
 /// MLS ciphersuite selection.
 ///
-/// The first three variants are the IANA-registered MLS 1.0 ciphersuites
-/// (RFC 9420 §17.1) and are the right choice for interoperable deployments.
+/// The `Dhkem` variants (0x0001, 0x0002, 0x0003 and 0x0007) are IANA-registered
+/// MLS 1.0 ciphersuites (RFC 9420 §17.1) and are the right choice for
+/// interoperable deployments.
 ///
 /// # The post-quantum suites are experimental
 ///
-/// Every other variant is a post-quantum or hybrid suite taken from
-/// [draft-ietf-mls-pq-ciphersuites][draft] — or, for
+/// Every other variant is a post-quantum or hybrid suite. Eight come from
+/// [draft-ietf-mls-pq-ciphersuites][draft], and carry the code points its
+/// revision 08 asks IANA to register. Two are not in that draft:
 /// `mls256XwingChacha20Poly1305Sha256Ed25519`, from an expired individual
-/// draft. They share these limitations, and each carries the full warning on
-/// its own documentation:
+/// draft, and `mls256Mlkem1024Aes256GcmSha512Mldsa87`, which it dropped and
+/// which keeps a value of OpenMLS's own. They share these limitations, and
+/// each carries the full warning on its own documentation:
 ///
 /// - **The code points are provisional and not registered with IANA.** They may
 ///   be renumbered or withdrawn. The numeric value is stated on each variant so
-///   that a future renumbering is visible in a diff rather than silent.
+///   that a renumbering is visible in a diff rather than silent.
 /// - **Interoperability is limited** to stacks implementing the same draft
-///   revision — in practice, OpenMLS-based ones.
-/// - **Groups created on these suites may need migrating** once an official
-///   IANA-registered post-quantum suite is standardized.
+///   revision — in practice, OpenMLS-based ones of the same version line.
+/// - **Groups created on these suites may not survive an update of this
+///   package**, and may need migrating once an official IANA-registered
+///   post-quantum suite is standardized.
 /// - The underlying ML-KEM / ML-DSA / X-Wing implementations are pre-1.0.
 ///
 /// [draft]: https://datatracker.ietf.org/doc/draft-ietf-mls-pq-ciphersuites
@@ -54,7 +58,9 @@ pub enum MlsCiphersuite {
     ///   side-channel-resistance verification).
     ///
     /// This is the only suite whose HPKE operations are delegated to the
-    /// libcrux provider; every other suite runs on RustCrypto.
+    /// libcrux provider; every other suite runs on RustCrypto. The SHAKE256
+    /// that derives the key pairs of a commit is libcrux's on every
+    /// post-quantum suite.
     Mls256XwingChacha20poly1305Sha256Ed25519,
 
     // ---------------------------------------------------------------------
@@ -62,45 +68,46 @@ pub enum MlsCiphersuite {
     // cross the FFI boundary by index, so the four above must keep theirs.
     // ---------------------------------------------------------------------
     /// **Experimental** ML-KEM-1024 | AES-GCM 256 | SHA2-384 | ECDSA P-384
-    /// (0x0042, provisional TBD8).
+    /// (0x0017, provisional).
     ///
     /// Pure post-quantum KEM with a classical signature — no hybrid KEM, so it
     /// carries no classical fallback if ML-KEM is broken. Provisional code
     /// point; see the type-level documentation.
     Mls192Mlkem1024Aes256gcmSha384P384,
     /// **Experimental** ML-KEM-768 + X25519 | AES-GCM 256 | SHA2-384 | Ed25519
-    /// (0x004E, provisional TBD2).
+    /// (0x0011, provisional).
     ///
     /// Hybrid KEM (the same construction as X-Wing) with a classical signature.
     /// Provisional code point; see the type-level documentation.
     Mls128Mlkem768x25519Aes256gcmSha384Ed25519,
     /// **Experimental** ML-KEM-768 + X25519 | AES-GCM 128 | SHA2-256 | Ed25519
-    /// (0x004F, provisional TBD1).
+    /// (0x0010, provisional).
     ///
     /// Hybrid KEM (the same construction as X-Wing) with a classical signature.
     /// Provisional code point; see the type-level documentation.
     Mls128Mlkem768x25519Aes128gcmSha256Ed25519,
     /// **Experimental** ML-KEM-768 | AES-GCM 256 | SHA2-384 | ECDSA P-256
-    /// (0x0050, provisional TBD7).
+    /// (0x0016, provisional).
     ///
     /// Pure post-quantum KEM with a classical signature — no hybrid KEM, so it
     /// carries no classical fallback if ML-KEM is broken. Provisional code
     /// point; see the type-level documentation.
     Mls128Mlkem768Aes256gcmSha384P256,
     /// **Experimental** ML-KEM-768 | AES-GCM 256 | SHA2-384 | ML-DSA-65
-    /// (0x0051, provisional TBD10).
+    /// (0x0021, provisional).
     ///
     /// Post-quantum KEM *and* signature — no classical fallback in either.
     /// Provisional code point; see the type-level documentation.
     Mls192Mlkem768Aes256gcmSha384Mldsa65,
     /// **Experimental** ML-KEM-768 + X25519 | ChaCha20Poly1305 | SHA2-384 |
-    /// ML-DSA-44 (0x0052, provisional TBD9).
+    /// ML-DSA-44 (0x0020, provisional).
     ///
     /// Hybrid KEM (the same construction as X-Wing) with a post-quantum
     /// signature. Provisional code point; see the type-level documentation.
     Mls128Mlkem768x25519Chacha20poly1305Sha384Mldsa44,
     /// **Experimental** ML-KEM-1024 | AES-GCM 256 | SHA2-512 | ML-DSA-87
-    /// (0x0906, provisional).
+    /// (0x0906, a value of OpenMLS's own; the draft has the SHA-384 suite below
+    /// in its place).
     ///
     /// The strongest suite offered: post-quantum KEM *and* signature at the
     /// 256-bit security level — and correspondingly the largest key material
@@ -108,21 +115,26 @@ pub enum MlsCiphersuite {
     /// code point; see the type-level documentation.
     Mls256Mlkem1024Aes256gcmSha512Mldsa87,
     /// **Experimental** ML-KEM-1024 | AES-GCM 256 | SHA2-384 | ML-DSA-87
-    /// (0x0907, provisional TBD11).
+    /// (0x0022, provisional).
     ///
     /// As `mls256Mlkem1024Aes256GcmSha512Mldsa87` but with SHA2-384.
     /// Post-quantum KEM *and* signature; no classical fallback in either.
     /// Provisional code point; see the type-level documentation.
     Mls256Mlkem1024Aes256gcmSha384Mldsa87,
     /// **Experimental** ML-KEM-768 | AES-GCM 256 | SHA2-384 | Ed25519
-    /// (0xF042, provisional TBD6).
+    /// (0x0015, provisional).
     ///
     /// Pure post-quantum KEM with a classical signature — no hybrid KEM, so it
-    /// carries no classical fallback if ML-KEM is broken. The code point sits
-    /// in the private-use range and is carried over from the former
-    /// `AIR_128_MLKEM768_AES256GCM_SHA384_Ed25519` suite for backwards
-    /// compatibility. Provisional; see the type-level documentation.
+    /// carries no classical fallback if ML-KEM is broken. Provisional code
+    /// point; see the type-level documentation.
     Mls128Mlkem768Aes256gcmSha384Ed25519,
+
+    // Also appended, for the same reason, and so apart from the other
+    // registered suites.
+    /// DH KEM P-384 | AES-GCM 256 | SHA2-384 | ECDSA P-384 (0x0007).
+    ///
+    /// IANA-registered, RFC 9420.
+    Mls256DhkemP384Aes256gcmSha384P384,
 }
 
 /// Wire format policy for MLS messages.
@@ -144,6 +156,12 @@ pub enum MlsProposalType {
     Remove,
     Update,
     PreSharedKey,
+    /// Ends the group in favour of a successor with other parameters. This
+    /// package has no call that creates or joins the successor.
+    ///
+    /// A commit made here leaves such a proposal out, whoever sent it. Once a
+    /// commit of another member that carries one is applied, the group is
+    /// closed for good and `groupIsActive` returns false.
     Reinit,
     ExternalInit,
     GroupContextExtensions,
@@ -170,30 +188,51 @@ pub struct MlsPendingProposalInfo {
     pub proposal_type: MlsProposalType,
     /// Sender's leaf index (if sender is a group member).
     pub sender_index: Option<u32>,
+    /// For a pre-shared key proposal, the ID of the external key it asks for,
+    /// which `storeExternalPsk` takes. `None` for any other proposal, and for a
+    /// key that MLS derives itself.
+    pub external_psk_id: Option<Vec<u8>>,
 }
 
 /// Capabilities advertised by a leaf node.
 ///
 /// All fields are lists of u16 values representing the supported types.
-/// Empty lists mean "use defaults".
+///
+/// An **empty** list is not "advertise nothing": it stands for what the leaf
+/// uses itself, which is the least a valid leaf can advertise. A list that is
+/// not empty is advertised as given and has to cover what the leaf uses. A
+/// leaf that leaves some of it out would be refused by every other member, so
+/// the call that would create it fails instead.
 pub struct MlsCapabilities {
-    /// Supported protocol versions (1 = MLS 1.0).
+    /// Supported protocol versions (1 = MLS 1.0). Empty: MLS 1.0. A list that
+    /// leaves MLS 1.0 out gets it added, since there is no other version yet.
     pub versions: Vec<u16>,
-    /// Supported ciphersuites, as raw MLS code points.
+    /// Supported ciphersuites, as raw MLS code points. Empty: the one
+    /// ciphersuite the leaf is for.
     ///
-    /// An **empty** list is not "advertise nothing" — it means every suite
-    /// `supportedCiphersuites()` returns: 0x0001 alone, or the RFC 9420 suites
-    /// 0x0001–0x0003 plus ten experimental post-quantum suites in a build with
-    /// them. To advertise a narrower set, list the code points explicitly
-    /// (e.g. `[0x0001]`, or `[0x0001, 0x0002, 0x0003]` for the IANA-registered
-    /// MLS 1.0 suites in an `all-ciphersuites` build). A suite the build does
-    /// not execute is refused.
+    /// Members check this list against their group's own ciphersuite and
+    /// nothing else, so a leaf needs no other entry. List more to tell whoever
+    /// reads the leaf that this client can take part in groups on those
+    /// ciphersuites too, and include the leaf's own.
+    ///
+    /// A list you give may name only what `supportedCiphersuites` returns
+    /// (each `MlsCiphersuite` value's documentation has its code point). A
+    /// suite this build does not run, such as 0x0005, is refused: whoever reads
+    /// the leaf may pick any suite it lists. Read back from a leaf, the list is
+    /// whatever that leaf advertises.
     pub ciphersuites: Vec<u16>,
-    /// Supported extension types.
+    /// Supported extension types. Empty: the types of the extensions the leaf,
+    /// and the key package around it, carry.
+    ///
+    /// Extensions of the application's own in a group's context are not among
+    /// those: a client has to list their types to create or join such a group.
     pub extensions: Vec<u16>,
-    /// Supported proposal types.
+    /// Supported proposal types. Empty: none beyond those every MLS client
+    /// supports.
     pub proposals: Vec<u16>,
-    /// Supported credential types.
+    /// Supported credential types. Empty: the type of the leaf's own
+    /// credential. In a group whose members use several types, every leaf has
+    /// to list them all.
     pub credentials: Vec<u16>,
 }
 
@@ -208,7 +247,8 @@ pub struct KeyPackageOptions {
     /// among its leaf's capabilities: that type is added to `capabilities`, or
     /// to the defaults when none are given.
     pub last_resort: bool,
-    /// Custom capabilities. None = defaults.
+    /// Custom capabilities. None = what the leaf uses itself, as for an empty
+    /// list in `MlsCapabilities`.
     pub capabilities: Option<MlsCapabilities>,
     /// Extensions on the leaf node.
     pub leaf_node_extensions: Option<Vec<MlsExtension>>,
@@ -222,7 +262,8 @@ pub struct WelcomeInspectResult {
     pub group_id: Vec<u8>,
     /// The ciphersuite used by the group.
     pub ciphersuite: MlsCiphersuite,
-    /// Number of PSKs required to join.
+    /// Number of PSKs required to join. This engine has all of them: a Welcome
+    /// that needs one it has not cannot be inspected either.
     pub psk_count: u32,
     /// The group epoch at time of Welcome.
     pub epoch: u64,
@@ -264,6 +305,8 @@ pub struct MlsGroupContextInfo {
     pub ciphersuite: MlsCiphersuite,
     pub tree_hash: Vec<u8>,
     pub confirmed_transcript_hash: Vec<u8>,
+    /// All extensions of the group context, encoded as one list:
+    /// `decodeGroupContextExtensions` takes it apart.
     pub extensions: Vec<u8>,
 }
 
@@ -301,6 +344,11 @@ pub struct StagedCommitInfo {
     /// path, TLS-serialized. A path can replace the committer's credential,
     /// which an application binding credentials to identities must check.
     pub committer_credential: Option<Vec<u8>>,
+    /// The signature key in that leaf, which the credential has to be checked
+    /// with: anyone can put another's name in a credential, and only the
+    /// application can tell whose key it is. For a commit from outside the
+    /// group, nothing else shows the joiner's key before the commit is applied.
+    pub committer_signature_key: Option<Vec<u8>>,
     /// The extensions of the group context the commit leads to — whether or
     /// not it carries a GroupContextExtensions proposal — so an application
     /// can check what it binds there (the head of an access-control list,
@@ -358,6 +406,9 @@ pub struct StagedProposalInfo {
     /// The extensions a GroupContextExtensions proposal sets, every type
     /// included, in wire form.
     pub extensions: Vec<MlsExtension>,
+    /// The ID of the external pre-shared key a PreSharedKey proposal names: the
+    /// one `storeExternalPsk` has to have stored before the commit.
+    pub external_psk_id: Option<Vec<u8>>,
 }
 
 /// Who sent a message or a proposal.
@@ -405,11 +456,15 @@ pub struct FlexibleCommitOptions {
     pub remove_indices: Vec<u32>,
     /// Force a self-update even if no other proposals.
     pub force_self_update: bool,
-    /// Whether to consume pending proposals from the store (default: true).
+    /// Whether the commit takes up the pending proposals, whoever sent them,
+    /// except a ReInit. Those it leaves out are gone once it is applied, at every
+    /// member: a proposal is for one epoch.
     pub consume_pending_proposals: bool,
-    /// Group context extensions to propose.
+    /// The new extensions of the group context: the whole list, as
+    /// `updateGroupContextExtensions` takes it. Null proposes no change.
     pub group_context_extensions: Option<Vec<MlsExtension>>,
-    /// Additional authenticated data.
+    /// Additional authenticated data of the commit, signed but not encrypted:
+    /// the members that process it find it in `ProcessedMessageResult.aad`.
     pub aad: Option<Vec<u8>>,
     /// Whether to create a GroupInfo message (default: true).
     ///
@@ -477,16 +532,17 @@ fn ciphersuite_code_point(cs: &MlsCiphersuite) -> u16 {
         MlsCiphersuite::Mls128DhkemX25519Aes128gcmSha256Ed25519 => 0x0001,
         MlsCiphersuite::Mls128DhkemP256Aes128gcmSha256P256 => 0x0002,
         MlsCiphersuite::Mls128DhkemX25519Chacha20poly1305Sha256Ed25519 => 0x0003,
-        MlsCiphersuite::Mls192Mlkem1024Aes256gcmSha384P384 => 0x0042,
+        MlsCiphersuite::Mls256DhkemP384Aes256gcmSha384P384 => 0x0007,
+        MlsCiphersuite::Mls128Mlkem768x25519Aes128gcmSha256Ed25519 => 0x0010,
+        MlsCiphersuite::Mls128Mlkem768x25519Aes256gcmSha384Ed25519 => 0x0011,
+        MlsCiphersuite::Mls128Mlkem768Aes256gcmSha384Ed25519 => 0x0015,
+        MlsCiphersuite::Mls128Mlkem768Aes256gcmSha384P256 => 0x0016,
+        MlsCiphersuite::Mls192Mlkem1024Aes256gcmSha384P384 => 0x0017,
+        MlsCiphersuite::Mls128Mlkem768x25519Chacha20poly1305Sha384Mldsa44 => 0x0020,
+        MlsCiphersuite::Mls192Mlkem768Aes256gcmSha384Mldsa65 => 0x0021,
+        MlsCiphersuite::Mls256Mlkem1024Aes256gcmSha384Mldsa87 => 0x0022,
         MlsCiphersuite::Mls256XwingChacha20poly1305Sha256Ed25519 => 0x004D,
-        MlsCiphersuite::Mls128Mlkem768x25519Aes256gcmSha384Ed25519 => 0x004E,
-        MlsCiphersuite::Mls128Mlkem768x25519Aes128gcmSha256Ed25519 => 0x004F,
-        MlsCiphersuite::Mls128Mlkem768Aes256gcmSha384P256 => 0x0050,
-        MlsCiphersuite::Mls192Mlkem768Aes256gcmSha384Mldsa65 => 0x0051,
-        MlsCiphersuite::Mls128Mlkem768x25519Chacha20poly1305Sha384Mldsa44 => 0x0052,
         MlsCiphersuite::Mls256Mlkem1024Aes256gcmSha512Mldsa87 => 0x0906,
-        MlsCiphersuite::Mls256Mlkem1024Aes256gcmSha384Mldsa87 => 0x0907,
-        MlsCiphersuite::Mls128Mlkem768Aes256gcmSha384Ed25519 => 0xF042,
     }
 }
 
@@ -495,16 +551,17 @@ fn ciphersuite_from_code_point(code_point: u16) -> Option<MlsCiphersuite> {
         0x0001 => Some(MlsCiphersuite::Mls128DhkemX25519Aes128gcmSha256Ed25519),
         0x0002 => Some(MlsCiphersuite::Mls128DhkemP256Aes128gcmSha256P256),
         0x0003 => Some(MlsCiphersuite::Mls128DhkemX25519Chacha20poly1305Sha256Ed25519),
-        0x0042 => Some(MlsCiphersuite::Mls192Mlkem1024Aes256gcmSha384P384),
+        0x0007 => Some(MlsCiphersuite::Mls256DhkemP384Aes256gcmSha384P384),
+        0x0010 => Some(MlsCiphersuite::Mls128Mlkem768x25519Aes128gcmSha256Ed25519),
+        0x0011 => Some(MlsCiphersuite::Mls128Mlkem768x25519Aes256gcmSha384Ed25519),
+        0x0015 => Some(MlsCiphersuite::Mls128Mlkem768Aes256gcmSha384Ed25519),
+        0x0016 => Some(MlsCiphersuite::Mls128Mlkem768Aes256gcmSha384P256),
+        0x0017 => Some(MlsCiphersuite::Mls192Mlkem1024Aes256gcmSha384P384),
+        0x0020 => Some(MlsCiphersuite::Mls128Mlkem768x25519Chacha20poly1305Sha384Mldsa44),
+        0x0021 => Some(MlsCiphersuite::Mls192Mlkem768Aes256gcmSha384Mldsa65),
+        0x0022 => Some(MlsCiphersuite::Mls256Mlkem1024Aes256gcmSha384Mldsa87),
         0x004D => Some(MlsCiphersuite::Mls256XwingChacha20poly1305Sha256Ed25519),
-        0x004E => Some(MlsCiphersuite::Mls128Mlkem768x25519Aes256gcmSha384Ed25519),
-        0x004F => Some(MlsCiphersuite::Mls128Mlkem768x25519Aes128gcmSha256Ed25519),
-        0x0050 => Some(MlsCiphersuite::Mls128Mlkem768Aes256gcmSha384P256),
-        0x0051 => Some(MlsCiphersuite::Mls192Mlkem768Aes256gcmSha384Mldsa65),
-        0x0052 => Some(MlsCiphersuite::Mls128Mlkem768x25519Chacha20poly1305Sha384Mldsa44),
         0x0906 => Some(MlsCiphersuite::Mls256Mlkem1024Aes256gcmSha512Mldsa87),
-        0x0907 => Some(MlsCiphersuite::Mls256Mlkem1024Aes256gcmSha384Mldsa87),
-        0xF042 => Some(MlsCiphersuite::Mls128Mlkem768Aes256gcmSha384Ed25519),
         _ => None,
     }
 }
@@ -554,6 +611,34 @@ pub(crate) fn native_to_ciphersuite(cs: Ciphersuite) -> Result<MlsCiphersuite, S
         .ok_or_else(|| format!("Unsupported ciphersuite: {:?}", cs))
 }
 
+/// The ciphersuites openmls 0.10 gave another code point, each with the one it
+/// had before. OpenMLS defines them only in builds with `all-ciphersuites`.
+#[cfg(feature = "all-ciphersuites")]
+const FORMER_CODE_POINTS: [(u16, Ciphersuite); 8] = [
+    (0x004F, Ciphersuite::MLS_128_MLKEM768X25519_AES128GCM_SHA256_Ed25519),
+    (0x004E, Ciphersuite::MLS_128_MLKEM768X25519_AES256GCM_SHA384_Ed25519),
+    (0x0052, Ciphersuite::MLS_128_MLKEM768X25519_CHACHA20POLY1305_SHA384_MLDSA44),
+    (0xF042, Ciphersuite::MLS_128_MLKEM768_AES256GCM_SHA384_Ed25519),
+    (0x0050, Ciphersuite::MLS_128_MLKEM768_AES256GCM_SHA384_P256),
+    (0x0051, Ciphersuite::MLS_192_MLKEM768_AES256GCM_SHA384_MLDSA65),
+    (0x0042, Ciphersuite::MLS_192_MLKEM1024_AES256GCM_SHA384_P384),
+    (0x0907, Ciphersuite::MLS_256_MLKEM1024_AES256GCM_SHA384_MLDSA87),
+];
+#[cfg(not(feature = "all-ciphersuites"))]
+const FORMER_CODE_POINTS: [(u16, Ciphersuite); 0] = [];
+
+/// Whether openmls 0.10 gave `cs` another code point than it had before.
+pub(crate) fn was_renumbered(cs: Ciphersuite) -> bool {
+    FORMER_CODE_POINTS.iter().any(|(_, suite)| *suite == cs)
+}
+
+/// The ciphersuite that had this code point, as it is on the wire, before
+/// openmls 0.10 gave it another one.
+pub(crate) fn suite_of_former_code_point(on_the_wire: [u8; 2]) -> Option<Ciphersuite> {
+    let former = u16::from_be_bytes(on_the_wire);
+    FORMER_CODE_POINTS.iter().find(|(code_point, _)| *code_point == former).map(|(_, suite)| *suite)
+}
+
 pub(crate) fn wire_format_to_native(wf: &MlsWireFormatPolicy) -> WireFormatPolicy {
     match wf {
         MlsWireFormatPolicy::Plaintext => PURE_PLAINTEXT_WIRE_FORMAT_POLICY,
@@ -561,57 +646,115 @@ pub(crate) fn wire_format_to_native(wf: &MlsWireFormatPolicy) -> WireFormatPolic
     }
 }
 
-/// The capabilities a new leaf node advertises. No `caps`, or an empty field,
-/// takes OpenMLS's default — except the ciphersuites, which default to the
-/// ones this build executes rather than OpenMLS's fixed 0x0001–0x0003 list.
+/// What a leaf uses itself, and so has to list among its capabilities to be
+/// valid (RFC 9420 §7.2).
+// The fields are `pub(crate)` because codegen reads this module: with `pub`
+// ones it gave this struct a class and accessors in the Dart API.
+pub(crate) struct LeafUses {
+    pub(crate) ciphersuite: Ciphersuite,
+    pub(crate) credential: CredentialType,
+    /// The types of the extensions on the leaf and on the key package around
+    /// it.
+    pub(crate) extensions: Vec<ExtensionType>,
+    /// Whether the key package is marked last-resort. The extension that marks
+    /// it is OpenMLS's doing and not something the caller attached, so its type
+    /// goes into a list the caller gave as well.
+    pub(crate) last_resort: bool,
+}
+
+/// `caps` as OpenMLS takes them, with an empty list standing for what `leaf`
+/// uses.
+///
+/// Resolved here, list by list, and not left to OpenMLS. There an empty list is
+/// a statement that nothing is supported, which no leaf survives, and the
+/// policy that repairs one (`CapabilitiesPolicy::Widen`) also adds to the lists
+/// that are not empty, where something missing is the caller's mistake.
 pub(crate) fn capabilities_to_native(
-    caps: Option<&MlsCapabilities>,
+    caps: &MlsCapabilities,
+    leaf: &LeafUses,
 ) -> Result<Capabilities, String> {
-    let Some(caps) = caps else {
-        let ciphersuites = executed_ciphersuites();
-        return Ok(Capabilities::new(None, Some(&ciphersuites), None, None, None));
-    };
-    let versions: Option<Vec<ProtocolVersion>> = if caps.versions.is_empty() {
-        None
-    } else {
-        Some(caps.versions.iter().map(|&v| ProtocolVersion::from(v)).collect())
-    };
+    let versions: Option<Vec<ProtocolVersion>> = (!caps.versions.is_empty())
+        .then(|| caps.versions.iter().map(|&v| ProtocolVersion::from(v)).collect());
+    // Whoever starts a group may pick any suite a leaf lists, so one listed here
+    // has to be one this build runs. That is more than OpenMLS knowing it.
+    // Checked against the provider's list and not its `supports()`, which would
+    // start libcrux for a call that does no cryptography;
+    // `given_capabilities_agree_with_the_provider` holds the two to the same
+    // answer.
     let ciphersuites: Vec<Ciphersuite> = if caps.ciphersuites.is_empty() {
-        executed_ciphersuites()
+        vec![leaf.ciphersuite]
     } else {
+        let runs = executed_ciphersuites();
         caps.ciphersuites
             .iter()
             .map(|&c| {
-                let native = Ciphersuite::try_from(c)
-                    .map_err(|e| format!("Invalid ciphersuite {}: {}", c, e))?;
-                require_executed_ciphersuite(native)?;
-                Ok(native)
+                Ciphersuite::try_from(c).ok().filter(|suite| runs.contains(suite)).ok_or_else(
+                    || {
+                        format!(
+                            "Ciphersuite 0x{c:04x} is not one this build runs: capabilities may \
+                             list only what supportedCiphersuites() returns"
+                        )
+                    },
+                )
             })
-            .collect::<Result<_, String>>()?
+            .collect::<Result<_, _>>()?
     };
-    let extensions: Option<Vec<ExtensionType>> = if caps.extensions.is_empty() {
-        None
+    let mut extensions: Vec<ExtensionType> = Vec::new();
+    if caps.extensions.is_empty() {
+        for &used in &leaf.extensions {
+            // The leaf and its key package may carry the same type.
+            if !is_default_extension_type(used) && !extensions.contains(&used) {
+                extensions.push(used);
+            }
+        }
     } else {
-        Some(caps.extensions.iter().map(|&e| ExtensionType::from(e)).collect())
-    };
-    let proposals: Option<Vec<ProposalType>> = if caps.proposals.is_empty() {
-        None
+        extensions.extend(caps.extensions.iter().map(|&e| ExtensionType::from(e)));
+        // OpenMLS checks the leaf's own extensions against the list, but not
+        // those of the key package around it: that one is made, and whoever adds
+        // it refuses it.
+        let missing = leaf
+            .extensions
+            .iter()
+            .find(|&&used| !is_default_extension_type(used) && !extensions.contains(&used));
+        if let Some(&missing) = missing {
+            return Err(format!(
+                "Extension type 0x{:04x} is used by the leaf or its key package but not listed in \
+                 the extensions of the capabilities",
+                u16::from(missing)
+            ));
+        }
+    }
+    if leaf.last_resort && !extensions.contains(&ExtensionType::LastResort) {
+        extensions.push(ExtensionType::LastResort);
+    }
+    let proposals: Vec<ProposalType> =
+        caps.proposals.iter().map(|&p| ProposalType::from(p)).collect();
+    let credentials: Vec<CredentialType> = if caps.credentials.is_empty() {
+        vec![leaf.credential]
     } else {
-        Some(caps.proposals.iter().map(|&p| ProposalType::from(p)).collect())
-    };
-    let credentials: Option<Vec<CredentialType>> = if caps.credentials.is_empty() {
-        None
-    } else {
-        Some(caps.credentials.iter().map(|&c| CredentialType::from(c)).collect())
+        caps.credentials.iter().map(|&c| CredentialType::from(c)).collect()
     };
 
     Ok(Capabilities::new(
         versions.as_deref(),
         Some(&ciphersuites),
-        extensions.as_deref(),
-        proposals.as_deref(),
-        credentials.as_deref(),
+        Some(&extensions),
+        Some(&proposals),
+        Some(&credentials),
     ))
+}
+
+/// Whether every MLS client supports `extension_type`, so that a leaf does not
+/// list it (RFC 9420 §7.2). OpenMLS keeps the same list to itself.
+fn is_default_extension_type(extension_type: ExtensionType) -> bool {
+    matches!(
+        extension_type,
+        ExtensionType::ApplicationId
+            | ExtensionType::RatchetTree
+            | ExtensionType::RequiredCapabilities
+            | ExtensionType::ExternalPub
+            | ExtensionType::ExternalSenders
+    )
 }
 
 /// The extensions `exts` stand for, typed where OpenMLS knows their type.
@@ -659,6 +802,25 @@ pub(crate) fn extension_to_mls(ext: &Extension) -> Result<MlsExtension, String> 
     Ok(MlsExtension { extension_type, data: data.as_slice().to_vec() })
 }
 
+/// Takes apart the list of extensions that `groupExtensions` and
+/// `exportGroupContext` return: each with its type and data, in the order of
+/// the list.
+///
+/// `updateGroupContextExtensions` and `proposeGroupContextExtensions` replace
+/// the whole list. To change one extension and keep the others, give them this
+/// one with that extension changed, read in the epoch the change is made in: an
+/// older one undoes what another member has changed since.
+#[flutter_rust_bridge::frb(sync)]
+#[cfg(feature = "full-api")]
+pub fn decode_group_context_extensions(data: Vec<u8>) -> Result<Vec<MlsExtension>, String> {
+    use openmls::prelude::tls_codec::DeserializeBytes;
+    Extensions::<openmls::group::GroupContext>::tls_deserialize_exact_bytes(&data)
+        .map_err(|e| format!("Invalid group context extensions: {}", e))?
+        .iter()
+        .map(extension_to_mls)
+        .collect()
+}
+
 /// The entries of an `ExternalSenders` extension. OpenMLS keeps their fields
 /// to itself, so each is read back from its wire form: the signature key,
 /// then the credential.
@@ -682,9 +844,13 @@ pub(crate) fn external_senders_to_mls(
         .collect()
 }
 
-/// Decodes the data of an `ExternalSenders` extension (type 0x0005) — as
-/// `groupContextExtensions` or `exportGroupContext` report it — into its
-/// entries.
+/// Decodes the data of an `ExternalSenders` extension (type 0x0005), as
+/// `StagedCommitInfo.groupContextExtensions` and
+/// `decodeGroupContextExtensions` report it, into its entries.
+///
+/// It takes the data of that one extension. `groupExtensions` and
+/// `exportGroupContext` return all extensions encoded as one list: given that
+/// list, this call fails, or returns an entry the group does not have.
 #[flutter_rust_bridge::frb(sync)]
 #[cfg(feature = "full-api")]
 pub fn decode_external_senders(data: Vec<u8>) -> Result<Vec<MlsExternalSenderInfo>, String> {
@@ -694,13 +860,75 @@ pub fn decode_external_senders(data: Vec<u8>) -> Result<Vec<MlsExternalSenderInf
     }
 }
 
+/// Makes a `RequiredCapabilities` extension (type 0x0003) for the list that
+/// `createGroupWithBuilder` and `updateGroupContextExtensions` take: what
+/// every member of the group has to support, by the numbers the MLS registry
+/// or the application gives them. An empty list asks for nothing of its kind.
+///
+/// Extensions of the application's own need their types here. The extension and
+/// proposal types that RFC 9420 defines need not be named, since every client
+/// supports them.
+///
+/// Before it sets this in a group that has members already, the application has
+/// to make sure that the leaf of each of them lists everything named here. The
+/// `capabilities` a leaf is made with say what it lists.
+#[flutter_rust_bridge::frb(sync)]
+#[cfg(feature = "full-api")]
+pub fn required_capabilities_extension(
+    extension_types: Vec<u16>,
+    proposal_types: Vec<u16>,
+    credential_types: Vec<u16>,
+) -> Result<MlsExtension, String> {
+    let extensions: Vec<_> = extension_types.into_iter().map(ExtensionType::from).collect();
+    let proposals: Vec<_> = proposal_types.into_iter().map(ProposalType::from).collect();
+    let credentials: Vec<_> = credential_types.into_iter().map(CredentialType::from).collect();
+    extension_to_mls(&Extension::RequiredCapabilities(RequiredCapabilitiesExtension::new(
+        &extensions,
+        &proposals,
+        &credentials,
+    )))
+}
+
+/// Makes an `ExternalSenders` extension (type 0x0005) for the list that
+/// `createGroupWithBuilder` and `updateGroupContextExtensions` take: who
+/// may send proposals to the group without being a member. The reverse of
+/// `decodeExternalSenders`.
+///
+/// A proposal names its sender by the position in this list, counted from zero
+/// (`MlsSenderInfo.index`).
+///
+/// Fails for an entry without a signature key and for a credential that cannot
+/// be read. Whether a key belongs to the name in its credential, only the
+/// application can tell.
+#[flutter_rust_bridge::frb(sync)]
+#[cfg(feature = "full-api")]
+pub fn external_senders_extension(
+    senders: Vec<MlsExternalSenderInfo>,
+) -> Result<MlsExtension, String> {
+    use openmls::prelude::tls_codec::DeserializeBytes;
+    let senders = senders
+        .into_iter()
+        .enumerate()
+        .map(|(i, sender)| {
+            if sender.signature_key.is_empty() {
+                return Err(format!("External sender {} has no signature key", i));
+            }
+            let credential = Credential::tls_deserialize_exact_bytes(&sender.credential)
+                .map_err(|e| format!("Invalid credential of external sender {}: {}", i, e))?;
+            Ok(ExternalSender::new(sender.signature_key.into(), credential))
+        })
+        .collect::<Result<ExternalSendersExtension, String>>()?;
+    extension_to_mls(&Extension::ExternalSenders(senders))
+}
+
 /// Returns every ciphersuite this build can execute.
 ///
 /// A build with the `all-ciphersuites` Cargo feature executes every
 /// `MlsCiphersuite`, most of them **experimental** post-quantum suites on
 /// provisional code points; without it, only the RFC 9420 mandatory-to-implement
 /// suite `mls128DhkemX25519Aes128GcmSha256Ed25519`. Every entry is covered by a
-/// full group-lifecycle test.
+/// full group-lifecycle test. A leaf node does not advertise them all: only the
+/// one it is for, unless `MlsCapabilities.ciphersuites` lists more.
 // The tests are the `*_full_group_lifecycle` tests of the two crypto backends
 // and the per-suite loop in test_full_api/group_lifecycle_test.dart. Kept out
 // of the doc comment: FRB copies that

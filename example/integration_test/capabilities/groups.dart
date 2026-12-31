@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openmls/openmls.dart';
 
@@ -183,7 +184,6 @@ void groupCapabilities() {
       final joined = await bob.engine.joinGroupFromWelcomeWithOptions(
         config: bob.config,
         welcomeBytes: added.welcome,
-        signerBytes: bob.signer,
         skipLifetimeValidation: true,
       );
       expect(joined.groupId, group);
@@ -228,6 +228,7 @@ void groupCapabilities() {
 
         final processed = await alice.receive(group, joined.commit);
         expect(processed.messageType, ProcessedMessageType.stagedCommit);
+        expect(processed.aad, v2 ? bytesOf('joining from outside') : isEmpty);
         expect(await alice.epochOf(group), BigInt.one);
         expect(await bob.epochOf(group), BigInt.one);
         for (final party in [alice, bob]) {
@@ -245,6 +246,71 @@ void groupCapabilities() {
         );
       });
     }
+
+    capability('a newcomer gets in from outside to a group with an '
+        "application's extension by listing the type", () async {
+      final alice = await Party.create('alice');
+      final listed = MlsCapabilities(
+        versions: Uint16List(0),
+        ciphersuites: Uint16List(0),
+        extensions: Uint16List.fromList([_appExtensionType]),
+        proposals: Uint16List(0),
+        credentials: Uint16List(0),
+      );
+      final group = (await alice.engine.createGroupWithBuilder(
+        config: alice.config,
+        signerBytes: alice.signer,
+        credentialIdentity: alice.identity,
+        signerPublicKey: alice.publicKey,
+        groupContextExtensions: [
+          MlsExtension(
+            extensionType: _appExtensionType,
+            data: bytesOf('what the group agreed on'),
+          ),
+        ],
+        capabilities: listed,
+      )).groupId;
+
+      for (final (name, v2) in [('bob', false), ('carol', true)]) {
+        final newcomer = await Party.create(name);
+        final groupInfo = await alice.engine.exportGroupInfo(
+          groupIdBytes: group,
+          signerBytes: alice.signer,
+        );
+        final tree = await alice.engine.exportRatchetTree(groupIdBytes: group);
+        Future<ExternalJoinResult> join([MlsCapabilities? capabilities]) => v2
+            ? newcomer.engine.joinGroupExternalCommitV2(
+                config: newcomer.config,
+                groupInfoBytes: groupInfo,
+                ratchetTreeBytes: tree,
+                signerBytes: newcomer.signer,
+                credentialIdentity: newcomer.identity,
+                signerPublicKey: newcomer.publicKey,
+                skipLifetimeValidation: false,
+                leafNodeCapabilities: capabilities,
+              )
+            : newcomer.engine.joinGroupExternalCommit(
+                config: newcomer.config,
+                groupInfoBytes: groupInfo,
+                ratchetTreeBytes: tree,
+                signerBytes: newcomer.signer,
+                credentialIdentity: newcomer.identity,
+                signerPublicKey: newcomer.publicKey,
+                leafNodeCapabilities: capabilities,
+              );
+
+        await expectLater(join(), throwsA(anything), reason: name);
+        final joined = await join(listed);
+        await alice.receive(group, joined.commit);
+        expect(await newcomer.epochOf(group), await alice.epochOf(group));
+        final leaf = await newcomer.engine.groupOwnLeafNode(
+          groupIdBytes: group,
+        );
+        expect(leaf.capabilities.extensions, [_appExtensionType]);
+      }
+      final members = await alice.engine.groupMembers(groupIdBytes: group);
+      expect(members, hasLength(3));
+    });
 
     capability('a member that leaves is out once another one commits '
         'it', () async {
@@ -480,7 +546,6 @@ void groupCapabilities() {
         alice.engine.joinGroupFromWelcomeWithOptions(
           config: alice.config,
           welcomeBytes: invitation.welcome,
-          signerBytes: alice.signer,
           skipLifetimeValidation: true,
         ),
         _storedIdRefused,
@@ -586,7 +651,7 @@ void groupCapabilities() {
     capability('a closed engine refuses work, and says why', () async {
       final alice = await Party.create('alice');
       final group = await alice.createGroup();
-      expect(alice.engine.schemaVersion(), 1);
+      expect(alice.engine.schemaVersion(), kIsWeb ? 2 : 1);
       expect(alice.engine.isClosed(), isFalse);
 
       await alice.engine.close();

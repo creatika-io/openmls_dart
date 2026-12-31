@@ -137,8 +137,8 @@ build has no threads for it, so keep functions the web calls sync or async.
 
 ⚠ **`make build` stamps the host library the same way, in
 `rust/target/release/.crate-version`, and the hook refuses a local library
-whose stamp is missing or disagrees** — the same `HookException`, for the same
-reason: a library left over from an earlier crate loads silently, and once the
+whose stamp is missing or disagrees**, with a `HookException` that names what to
+do: a library left over from an earlier crate loads silently, and once the
 way values cross the bridge has moved, its calls fail in ways nothing names. A
 library built before the stamp existed, or by a bare `cargo build`, is refused:
 run `make build`, or delete `rust/target/release/` to use the released library.
@@ -177,23 +177,37 @@ library into a simulator app.
 ```bash
 make test-web                     # Browser suite: headless Chrome, real DOM APIs
 make test-web CHROMEDRIVER=/path/to/chromedriver   # pin the driver (see below)
+make test-web WEB_BROWSER=firefox GECKODRIVER=/path/to/geckodriver
+make test-web WEB_BROWSER=safari  # on a Mac, after `sudo safaridriver --enable`
 make test-web ARGS="--release"    # release profile, when the suite gets slow
 make test-web ARGS="-- --nocapture"                # show console::log output
 ```
 
-`make test-web` is the **only** check here that EXECUTES web code. `make test`
-is the Dart VM and `make build-web` builds without running, so without it every
-`cfg(target_arch = "wasm32")` branch in the crate is covered by nothing — and
-those branches are exactly the ones nothing else can reach, because a wasm32
-body is a *different implementation* of the same function rather than the same
-code on another host.
+`make test-web` runs the crate's own browser tests (`#[wasm_bindgen_test]`), and
+nothing else does. `make test` is the Dart VM, and `make build-web` builds without
+running. `make test-example-web` does run the module, called from Dart in a real
+app, so it reaches a `cfg(target_arch = "wasm32")` branch only where a bridged
+function goes through one. Such a branch is a *different implementation* of the
+same function rather than the same code on another host, so it needs a test here
+that pins what it returns.
 
-⚠ **Pin chromedriver.** wasm-pack looks for one on `$PATH`, honours
-`--chromedriver`, and otherwise DOWNLOADS THE LATEST — an unpinned network
-fetch on every run. The `CHROMEDRIVER` **environment variable is not honoured**
-— wasm-pack overwrites it with its own — hence the make variable, which becomes
-the flag. CI resolves the runner image's preinstalled driver and fails closed if
-there is none.
+⚠ **A green Chrome says nothing about Firefox or Safari.** Each brings its own
+storage, locks, cryptography and WebAssembly. `test-reusable.yml` runs the suite
+in Chrome, and `web-engines.yml` in the other two, on changes to the Rust code.
+Safari's driver opens private windows only, where storage is kept in memory and
+takes no blobs.
+
+⚠ **`web-engines.yml` runs the tests again when none of them had begun**, three
+times in all, and leaves a warning on the run: a page in Safari can stand at
+"Loading Wasm module..." until the limit. A test that failed, or did not end,
+fails the job at once, and so do a build that failed and a driver that did not
+start. To see it work, `gh workflow run web-engines.yml --ref <branch> -f
+stall=true` gives the first try no time: the run is to pass, with that warning.
+
+⚠ **Pin the driver.** wasm-pack looks for one on `$PATH` and otherwise DOWNLOADS
+THE LATEST — an unpinned network fetch on every run. So name it, in
+`CHROMEDRIVER` or `GECKODRIVER`; Safari's comes with macOS. CI resolves the
+runner image's preinstalled driver and fails closed if there is none.
 
 ⚠ **That pins the DRIVER and not the BROWSER, and a green run is no evidence
 otherwise.** With no `webdriver.json` and no `WASM_BINDGEN_TEST_WEBDRIVER_JSON`,
@@ -372,17 +386,18 @@ Android and iOS jobs are to fail on it, saying the app sent nothing for 8 minute
 `Watchdog self-test: …`, which `make release` never counts. Run it again after a
 Flutter update.
 
-⚠ **For Android, check the runner image before anything else.** GitHub has served
-two ubuntu-26.04 images at once, measured in a project generated from this
-template: `20261025.179` (145 GB disk, `/tmp` on it) and `20261018.50` (72 GB,
-`/tmp` in a 7.7 GB tmpfs). Both Android jobs that landed on the older one failed.
-API 36 failed with "No space left on device" while unpacking its system image,
-which went through that `/tmp`. API 24 failed with an install that hung in both
-tries. That job had 14 GB free on the disk and an empty `/tmp`, so it was not
-short of space, and no cause was found. On the newer images, one Android job in 32
-failed: API 36, with the emulator gone offline. The job prints its image first,
-and temporary files go to the disk. A cause bound to the runner fails every try on
-it, so re-run the job instead.
+⚠ **An Android job whose log stops at "Installing" did not fail on the package.**
+The install never returned, before any code of the app had run: re-run the job.
+Up to template v4.30.0 one API 24 job in six met it since adb 37.0.3 came out on
+2026-11-19. It is adb's streamed install, measured on 2026-12-26 on 20 machines
+with two installs of each kind: it hung on 7 of them, and `--no-streaming` on none.
+Flutter has no option for that, so on API 24 the job puts a script in adb's place
+that adds it.
+
+⚠ **An Android job prints its runner image first.** GitHub has served two at once,
+and on the smaller one (72 GB, `/tmp` in a 7.7 GB tmpfs) API 36 failed with "No
+space left on device" while unpacking its system image. Temporary files go to the
+disk since.
 
 
 ### Rust Quality
@@ -407,7 +422,7 @@ make fuzz ARGS="mls_message -- -max_total_time=60"  # Run a fuzz target
 ### Dart Quality
 ```bash
 make test                                # Run all tests
-make test ARGS="test/example_test.dart"  # Run specific test file
+make test ARGS="test/openmls_test.dart"  # Run specific test file
 make coverage                            # Run tests with coverage report
 make analyze                             # Run static analysis
 make analyze ARGS="--fatal-infos"        # Strict analysis
@@ -470,14 +485,13 @@ for an already-published version.
 ```bash
 make get                          # Get dependencies
 make clean                        # Clean build artifacts (including rust/target)
-make version                      # Show current crate version
+make version                      # Show the package and crate versions
 make rust-update                  # Update Cargo.lock + regenerate notices
 make third-party-notices          # Regenerate THIRD_PARTY_NOTICES.txt
 make verify-third-party-notices   # Check it matches the dependency graph
 make verify-frb-pins              # Check every file names the same FRB version
 make verify-pub-limits            # Check no file is over what pub.dev accepts at upload
 make verify-feature-graph         # Check no forbidden cargo feature is enabled (GATE)
-make verify-android-alignment     # Check built Android libraries are 16 KB-aligned
 make verify-release-artifacts ARGS=<dir>  # Check release archives hold what their names say
 make actionlint                   # Lint the GitHub Actions workflows
 make check-new-openmls-version  # Check for new upstream openmls version
@@ -608,6 +622,8 @@ make release-frb ARGS="--version X.Y.Z --no-push"  # local only
 
 Bumps `rust/Cargo.toml`, stamps the CHANGELOG highlight, signs a commit + tag
 `openmls_frb-X.Y.Z`, and pushes — which triggers the native build workflow.
+Before its question it lists the direct dependencies and the C code that moved
+since the last release, and says when the newest Rust has not been through `Tests`.
 Choose `X.Y.Z` by SemVer of the FFI surface (a non-empty `lib/src/rust/` codegen
 diff since the last frb release means the wire signature moved).
 
@@ -615,15 +631,17 @@ diff since the last frb release means the wire signature moved).
 
 ```bash
 # After the stage-1 native build has finished. Same interactive signing flow.
-make release ARGS="--version X.Y.Z"   # verify frb binary + bump + finalize
-                                      # CHANGELOG + dry-run + signed commit/tag/push
+make release ARGS="--version X.Y.Z"   # verify frb binary + dry-run + bump +
+                                      # finalize CHANGELOG + fetch the web module +
+                                      # signed commit/tag/push
 ```
 
 Verifies the stage-1 `openmls_frb-<crate>` release exists and that the
 integration tests passed on it (below), runs
 `make publish-dry-run` (on the clean, pre-bump tree), bumps `pubspec.yaml`,
 finalizes the CHANGELOG (`[Unreleased]` → `[X.Y.Z]` + compare links; no empty
-`[Unreleased]` is left behind), measures the result against pub.dev's upload
+`[Unreleased]` is left behind), installs the web module of the stage-1 release
+(`make fetch-web`), measures the result against pub.dev's upload
 limits (`make verify-pub-limits` — the dry-run does not check them, and pub.dev
 refuses the upload only after the tag), then signs a commit + tag `vX.Y.Z` and
 pushes — `publish.yml` publishes to pub.dev.
@@ -641,12 +659,13 @@ binary. It accepts two kinds of run:
   (`gh workflow run integration.yml -f library=release`). This is the way through
   for a crate built before the workflow existed.
 
-A newer run decides over an older one, and a run still going makes it wait. A run
+A newer run decides over an older one, and while a run is still going it refuses:
+start it again once the run has finished. A run
 that tested nothing does not count. `--skip-integration-check` skips this check
 (`scripts/src/release_integration.dart`).
 
 **Between the stages, `Integration Tests` runs on the released binary, and
-`make release` waits for it.** `integration.yml` starts by itself when the native
+`make release` refuses until it has passed.** `integration.yml` starts by itself when the native
 build of a `openmls_frb-*` tag succeeds. It runs the package in a real app on
 every platform, through the hook's download path, checksums included (on the
 web, the released module, attestation included).
@@ -668,7 +687,7 @@ that gate does not hold against.
 Two different versions live here and neither is in `pubspec.yaml`:
 
 - **The upstream openmls version** is the crates.io version
-  `rust/Cargo.toml` pins `openmls` to — exactly, `"=0.9.2"`, on both
+  `rust/Cargo.toml` pins `openmls` to — exactly, `"=0.10.0"`, on both
   declarations of it (the second is the `wasm32` target table). The other four
   openmls crates are at the requirement that release itself declares,
   recorded in `upstream_crate_versions` in `.copier-answers.yml`. That is what
@@ -810,7 +829,8 @@ described as our features.
 - openmls/openmls's own security advisories are read daily
   (`make check-upstream-advisories`, a job of `check-openmls-updates.yml`)
   and held against the crates `rust/Cargo.lock` resolves. `make rust-audit`
-  reads RustSec and Dependabot reads GitHub's global database, and an advisory
+  reads RustSec, and Dependabot's alerts, which `make setup-repo-protections`
+  turns on, read GitHub's global database; an advisory
   an upstream publishes only in its own repository reaches neither until
   someone files it there. A covered version, a range the check cannot read and
   a fetch that failed all turn the run red; drafts are never asked for
@@ -834,7 +854,7 @@ This project uses a **snapshot pattern** for MLS storage (vs Wire's 18+ entity t
 4. Drop                  → zeroize() all values in both HashMaps → memory freed
 ```
 
-**No data is held in memory between API calls.** Only the `EncryptedDb` handle persists.
+**No snapshot is held between API calls.** Only the `EncryptedDb` handle persists. On native, SQLite's page cache behind it keeps recently used pages decrypted until `close()`.
 
 ### Key files
 
@@ -842,22 +862,23 @@ This project uses a **snapshot pattern** for MLS storage (vs Wire's 18+ entity t
 |------|---------|
 | `rust/src/snapshot_storage.rs` | SnapshotStorageProvider (HashMap-based StorageProvider impl) |
 | `rust/src/encrypted_db.rs` | EncryptedDb (SQLCipher native, IDB+AES-GCM WASM) |
+| `rust/src/web_upgrade.rs` | Opening the web database, and the upgrade of an earlier release's |
 | `rust/src/api/engine.rs` | MlsEngine (load → operate → commit cycle) |
 | `rust/src/mandatory_ciphersuite_crypto.rs` | Default crypto backend: RustCrypto restricted to suite 0x0001 |
 | `rust/src/hybrid_crypto.rs` | `all-ciphersuites` crypto backend (RustCrypto for classical suites; X-Wing PQ KEM → libcrux, lazy init) |
 
 ### Native vs WASM loading
 
-- **Native (SQLCipher)**: Loads only target group's data + global data (key packages, signature keypairs). Other groups' data is NOT loaded.
+- **Native (SQLCipher)**: Loads only target group's data + global data (key packages, external pre-shared keys, private keys of update proposals). Other groups' data is NOT loaded.
 - **WASM (IndexedDB)**: Loads ALL entries (IDB has no WHERE clause). Same user/key trust boundary — no security impact.
 
 ### Scalability
 
-The ratchet tree is the only entry scaling with members (~500 bytes per member). A 10,000-member group = ~10 MB peak memory during a single operation. MLS protocol itself (O(N) commit processing) is the bottleneck, not our storage pattern. For groups >50K members, MLS RFC recommends fan-out (subgroups).
+The ratchet tree and the message secrets grow with the members, and every past epoch that is kept stores its own message secrets and member list. A leaf of a post-quantum suite is several times larger than a classical one: an ML-KEM-768 public key alone is 1,184 bytes. Every operation loads all of the group's entries. Measure before you promise a group size.
 
 ### Security properties
 
-- Plaintext in memory only during single-digit milliseconds per operation
+- The snapshot's plaintext is in memory only during an operation; on native, SQLite's page cache keeps pages until `close()`
 - Both HashMaps zeroized on Drop (`snapshot_storage.rs`)
 - Security profile identical to Wire's direct-DB approach (both must hold plaintext while OpenMLS operates)
 
@@ -870,7 +891,7 @@ The ratchet tree is the only entry scaling with members (~500 bytes per member).
 
 ### Database migrations
 
-Schema version tracked in `LATEST_SCHEMA_VERSION` constant (`encrypted_db.rs`). Migrations run automatically on `EncryptedDb::open()`. Use the `/add-db-migration` skill when changing storage schema or data format.
+Migrations run automatically on `EncryptedDb::open()`. The two platforms count on their own: native in `LATEST_SCHEMA_VERSION` (`encrypted_db.rs`), the web in `BOUND` (`web_upgrade.rs`), which is also the number IndexedDB keeps with the database. ⚠ A new number on the web shuts every earlier release out of the database, tabs that are still open included. Use the `/add-db-migration` skill when changing storage schema or data format.
 
 ## Feature Graph Gate
 
@@ -891,7 +912,7 @@ enforces, so the check reads `cargo tree` instead of the manifest text.
 
 `openmls` must carry neither `test-utils` nor `backtrace`. Upstream's
 `[features]` table has `test-utils = [..., "backtrace"]` **and**
-`backtrace = ["dep:backtrace"]`, so the second is reachable on its own —
+`backtrace = []`, so the second is reachable on its own —
 forbidding only `test-utils` would miss the shorter path. With either enabled,
 `LibraryError::custom()` formats a symbolized Rust backtrace — build-machine
 paths, symbol names, crate layout — into an error that travels the **ordinary**
@@ -944,7 +965,7 @@ FVM is automatically installed by `make setup`.
 On Windows, install `make` first:
 - Chocolatey: `choco install make`
 - Scoop: `scoop install make`
-- Or use Git Bash / WSL
+- Or use WSL, with `make` installed there
 
 ## Changelog Format
 
@@ -1008,9 +1029,10 @@ Rules:
 - Every bullet starts with a **bold summary** + em-dash, then the detail.
 - Omit any section/subsection with no entries. Order subsections as shown
   (Highlights → Added → Changed (Breaking) → Changed → Security → Fixed →
-  Documentation). The order is the list, not a subset of it: `update_changelog`
-  anchors on the first `#### ` under `### For Users`, so a subsection filed out
-  of order moves where later entries land.
+  Documentation). The order is the list, not a subset of it: where
+  `update_changelog` has to create `#### Changed`, it puts it before the first
+  heading that the list does not place above it, so a subsection filed out of
+  order moves where the entry lands.
 - Released sections are immutable; edit the top pending version until release.
 
 ## Publishing Checklist
@@ -1028,6 +1050,7 @@ What to have green before starting stage 1:
 ```bash
 make analyze ARGS="--fatal-infos"
 make format-check
+make build                      # or the tests run the released library
 make test
 make rust-test
 make rust-clippy
