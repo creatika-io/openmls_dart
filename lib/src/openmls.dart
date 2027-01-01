@@ -3,16 +3,18 @@
 /// Provides initialization, version information, and high-level API access.
 library;
 
+import 'dart:async';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'platform/platform.dart' as platform;
+import 'platform/rust_api.dart';
 import 'rust/frb_generated.dart';
 
-/// Native asset ID for the openmls library.
-/// Format: package:openmls/openmls
+/// The ID the build hook registers the openmls library under:
+/// package:openmls/openmls
 ///
-/// When the build hook registers a CodeAsset with this ID,
-/// Dart allows loading it via DynamicLibrary.open() with this ID.
+/// Nothing opens a library by its ID: see `tryLoadNativeAsset`.
 const _nativeAssetId = 'package:openmls/openmls';
 
 /// Main API class for openmls.
@@ -37,7 +39,12 @@ const _nativeAssetId = 'package:openmls/openmls';
 /// 2. **Build hook locations**, in order: `.dart_tool/lib/`
 ///    (`dart run`/`dart test`), `../lib/` next to the executable (AOT
 ///    bundle), `build/native_assets/<os>/` (`flutter test`)
-/// 3. **FRB default**: flutter_rust_bridge's default loader
+/// 3. **FRB default**: flutter_rust_bridge's default loader, which looks in
+///    `rust/target/release/` and then asks the system for the library by name
+///
+/// A program built with `dart build`, or a Flutter app in release mode, looks
+/// only in its own bundle, and on Linux then where the system keeps its
+/// libraries. It takes none from the directory it was started from.
 ///
 /// ### For Web
 ///
@@ -69,10 +76,15 @@ class Openmls {
   /// are per isolate in Dart, so every isolate initializes it once.
   static bool _frbInitialized = false;
 
+  /// The call of [init] that is loading the library now, or null.
+  static Completer<void>? _initializing;
+
   /// Initialize the openmls library.
   ///
   /// This should be called once before using any openmls operations.
-  /// It's safe to call multiple times - subsequent calls are no-ops.
+  /// It's safe to call multiple times - subsequent calls are no-ops. One that
+  /// comes while another is still running waits for it, and if that one fails,
+  /// it tries itself.
   ///
   /// The [libraryPath] parameter allows specifying a custom absolute path
   /// to the native library. If not provided, the library will be searched
@@ -87,15 +99,29 @@ class Openmls {
       return;
     }
 
+    // One call at a time: flutter_rust_bridge refuses to be initialized twice,
+    // and on the web a second module would take the place of the first. A call
+    // that waits is not told how the other one ended: an error does not reach
+    // another error zone, and a caller there would wait for good.
+    while (_initializing != null) {
+      await _initializing!.future;
+    }
+
     // Initialize FRB (Flutter Rust Bridge) once in this isolate
     if (!_frbInitialized) {
-      final library = await _loadLibrary(libraryPath);
-      // Before RustLib.init, not after: an isolate the library does not count
-      // loses every async answer once the last counted isolate shuts down, and
-      // RustLib.init can leave this one out. See the function.
-      platform.countIsolateInLibrary(library);
-      await RustLib.init(externalLibrary: library);
-      _frbInitialized = true;
+      final running = _initializing = Completer<void>();
+      try {
+        final library = await _loadLibrary(libraryPath);
+        // Before RustLib.init, not after: an isolate the library does not count
+        // loses every async answer once the last counted isolate shuts down, and
+        // RustLib.init can leave this one out. See the function.
+        platform.countIsolateInLibrary(library);
+        await RustLib.init(externalLibrary: library, api: rustApi(library));
+        _frbInitialized = true;
+      } finally {
+        _initializing = null;
+        running.complete();
+      }
     }
 
     _initializedIsolates.add(isolateId);
@@ -106,7 +132,10 @@ class Openmls {
   /// Loading order:
   /// 1. Custom path (if provided via [libraryPath] parameter)
   /// 2. Build hook locations (see `nativeAssetSearchPaths`)
-  /// 3. FRB default (flutter_rust_bridge's default loader)
+  /// 3. FRB default (flutter_rust_bridge's default loader), or the place
+  ///    `shippedLibraryPath` names in a shipped program
+  ///
+  /// None of them is under the working directory in a shipped program.
   static Future<ExternalLibrary> _loadLibrary(String? customPath) async {
     // coverage:ignore-start
     // On web, the WASM module this package ships as a Flutter asset; see
@@ -133,9 +162,25 @@ class Openmls {
     }
 
     // coverage:ignore-start
-    // 3. Fall back to FRB's default loading
+    // 3. A shipped program names the place where the system would look for a
+    // bare name in the working directory too: see shippedLibraryPath.
+    const config = RustLib.kDefaultExternalLibraryLoaderConfig;
+    final shippedLibrary = platform.shippedLibraryPath(config.stem);
+    if (shippedLibrary != null) {
+      return platform.openLibraryFromPath(shippedLibrary);
+    }
+
+    // Everything else falls back to FRB's default loading. Its `ioDirectory`
+    // is a build directory under the working directory, tried before the
+    // library's name, so a shipped program goes without it: see
+    // nativeAssetSearchPaths.
     return await loadExternalLibrary(
-      RustLib.kDefaultExternalLibraryLoaderConfig,
+      ExternalLibraryLoaderConfig(
+        stem: config.stem,
+        ioDirectory: platform.kIsShipped ? null : config.ioDirectory,
+        webPrefix: config.webPrefix,
+        wasmBindgenName: config.wasmBindgenName,
+      ),
     );
     // coverage:ignore-end
   }

@@ -10,7 +10,7 @@ Releasing this project happens in **two stages**, each its own command and tag:
 | Stage | What | Command | Tag | Trigger |
 |-------|------|---------|-----|---------|
 | **1. Native crate** (this skill) | Build & publish the `openmls_frb` native binaries | `make release-frb ARGS="--version X.Y.Z"` | `openmls_frb-X.Y.Z` | builds `build-openmls.yml` |
-| **2. Dart package** ([release-package](../release-package/SKILL.md)) | Publish to pub.dev | tag `vX.Y.Z` | `vX.Y.Z` | publishes `publish.yml` |
+| **2. Dart package** ([release-package](../release-package/SKILL.md)) | Publish to pub.dev | `make release ARGS="--version X.Y.Z"` | `vX.Y.Z` | publishes `publish.yml` |
 
 **Order matters: stage 1 must fully finish before stage 2.** The published Dart
 package's build hook downloads the precompiled `openmls_frb-<crate>` binary, so
@@ -47,7 +47,10 @@ The script (`scripts/release_frb.dart`) does all of this in one command:
 3. **Stamps** `- **openmls_frb vX.Y.Z** — Rust FFI bindings` into the CHANGELOG
    `[Unreleased]` Highlights (inserts, or replaces an existing frb line; creates
    the `## [Unreleased]` section if the previous release removed it).
-4. Shows the diff and asks for confirmation (skip with `--yes`).
+4. Shows the diff, the direct dependencies and C code that moved since the last
+   release (marking what `[Unreleased]` does not name) and a warning when the
+   newest Rust has not been through `Tests`, and asks for confirmation (skip
+   with `--yes`).
 5. Creates a **signed commit** and a **signed tag** `openmls_frb-X.Y.Z`.
 6. **Pushes** `main` and the tag (skip with `--no-push`), which triggers the
    native build.
@@ -103,14 +106,18 @@ prefer the more severe bump.
 
 ## After the native build succeeds
 
-1. Watch the build: `gh run watch` (or the Actions tab). It creates the GitHub
-   Release `openmls_frb-<version>` with all platform archives.
+1. Watch the build: `gh run watch` (or the Actions tab). Once every platform has
+   built, the run waits for a person: the job that publishes is in the
+   `native-build` environment, and a required reviewer has to approve it on the
+   run's page. It then creates the GitHub Release `openmls_frb-<version>` with
+   all platform archives.
 2. `Integration Tests` then starts by itself on the released binaries, titled
    `Released binaries of openmls_frb-<version>`, and runs the package in a real
    app on every platform. `make release` will not tag before it has passed.
 3. Only then proceed to **stage 2** — the Dart package release
-   ([release-package](../release-package/SKILL.md)): bump `pubspec.yaml`,
-   finalize the CHANGELOG `[Unreleased]` → `[X.Y.Z]`, tag `vX.Y.Z`, push.
+   ([release-package](../release-package/SKILL.md)):
+   `make release ARGS="--version X.Y.Z"`. It moves the version, the CHANGELOG
+   and the web module, and makes the tag. Do none of it by hand.
 
 ## Tag naming
 

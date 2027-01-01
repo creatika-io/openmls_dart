@@ -171,6 +171,7 @@ abstract class RustLibApi extends BaseApi {
     required bool skipLifetimeValidation,
     Uint8List? credentialBytes,
     bool? replaceStoredGroup,
+    MlsCapabilities? leafNodeCapabilities,
   });
 
   Future<void> crateApiEngineMlsEngineMergePendingCommit({
@@ -805,6 +806,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required bool skipLifetimeValidation,
     Uint8List? credentialBytes,
     bool? replaceStoredGroup,
+    MlsCapabilities? leafNodeCapabilities,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -823,6 +825,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           var arg8 = cst_encode_bool(skipLifetimeValidation);
           var arg9 = cst_encode_opt_list_prim_u_8_strict(credentialBytes);
           var arg10 = cst_encode_opt_box_autoadd_bool(replaceStoredGroup);
+          var arg11 = cst_encode_opt_box_autoadd_mls_capabilities(
+            leafNodeCapabilities,
+          );
           return wire
               .wire__crate__api__engine__MlsEngine_join_group_external_commit_v2(
                 port_,
@@ -837,6 +842,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
                 arg8,
                 arg9,
                 arg10,
+                arg11,
               );
         },
         codec: DcoCodec(
@@ -856,6 +862,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           skipLifetimeValidation,
           credentialBytes,
           replaceStoredGroup,
+          leafNodeCapabilities,
         ],
         apiImpl: this,
       ),
@@ -878,6 +885,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           "skipLifetimeValidation",
           "credentialBytes",
           "replaceStoredGroup",
+          "leafNodeCapabilities",
         ],
       );
 
@@ -1624,8 +1632,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ProcessedMessageResult dco_decode_processed_message_result(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = dcoDecodeList(raw);
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return ProcessedMessageResult(
       messageType: dco_decode_processed_message_type(arr[0]),
       senderIndex: dco_decode_opt_box_autoadd_u_32(arr[1]),
@@ -1636,6 +1644,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       proposalType: dco_decode_opt_box_autoadd_mls_proposal_type(arr[6]),
       messageEpoch: dco_decode_opt_box_autoadd_u_64(arr[7]),
       senderCredential: dco_decode_opt_list_prim_u_8_strict(arr[8]),
+      aad: dco_decode_opt_list_prim_u_8_strict(arr[9]),
     );
   }
 
@@ -2199,6 +2208,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_senderCredential = sse_decode_opt_list_prim_u_8_strict(
       deserializer,
     );
+    var var_aad = sse_decode_opt_list_prim_u_8_strict(deserializer);
     return ProcessedMessageResult(
       messageType: var_messageType,
       senderIndex: var_senderIndex,
@@ -2209,6 +2219,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       proposalType: var_proposalType,
       messageEpoch: var_messageEpoch,
       senderCredential: var_senderCredential,
+      aad: var_aad,
     );
   }
 
@@ -2902,6 +2913,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_mls_proposal_type(self.proposalType, serializer);
     sse_encode_opt_box_autoadd_u_64(self.messageEpoch, serializer);
     sse_encode_opt_list_prim_u_8_strict(self.senderCredential, serializer);
+    sse_encode_opt_list_prim_u_8_strict(self.aad, serializer);
   }
 
   @protected
@@ -2998,8 +3010,9 @@ class MlsEngineImpl extends RustOpaque implements MlsEngine {
         RustLib.instance.api.rust_arc_decrement_strong_count_MlsEnginePtr,
   );
 
-  /// Close the engine, wiping the encryption key from memory and closing the
-  /// database connection. After calling this, all operations will fail with
+  /// Close the engine and its database connection, and let go of the
+  /// encryption key: SQLCipher wipes its copy, and on the web the `CryptoKey`
+  /// is left to the browser. After calling this, all operations will fail with
   /// "MlsEngine is closed". Idempotent — calling close on an already-closed
   /// engine is a no-op.
   Future<void> close() =>
@@ -3007,6 +3020,12 @@ class MlsEngineImpl extends RustOpaque implements MlsEngine {
 
   /// `createGroup` with the rest of OpenMLS's group builder: lifetime,
   /// extensions and capabilities.
+  ///
+  /// The creator's leaf has to support the group it starts. The type of
+  /// every extension of the application's own in `groupContextExtensions`
+  /// has to be in `capabilities.extensions`, and what a RequiredCapabilities
+  /// extension there asks for in the list it concerns. No default adds them:
+  /// without them the call fails.
   ///
   /// Fails when this engine already stores a group under `groupId`, as
   /// `createGroup` does.
@@ -3035,12 +3054,30 @@ class MlsEngineImpl extends RustOpaque implements MlsEngine {
     credentialBytes: credentialBytes,
   );
 
+  /// Deletes everything this engine stores for the group. The other members do
+  /// not learn of it, and to them this client is still one.
+  ///
+  /// The group does not have to load for this, so the ID of one that no longer
+  /// does becomes free again. On the web every call decrypts the whole database
+  /// first, so there an entry that does not decrypt fails this one too. Fails
+  /// when nothing is stored under the ID.
+  ///
+  /// Two kinds of private keys of update proposals stay: those that package
+  /// 4.2.0 and earlier left behind, and that of a proposal whose stored leaf no
+  /// longer reads. `SECURITY.md`, known limitation 22, says what they can open.
   Future<void> deleteGroup({required List<int> groupIdBytes}) =>
       RustLib.instance.api.crateApiEngineMlsEngineDeleteGroup(
         that: this,
         groupIdBytes: groupIdBytes,
       );
 
+  /// The GroupInfo of the group's current epoch, signed by this member, as the
+  /// MLS message `joinGroupExternalCommit` and `joinGroupExternalCommitV2`
+  /// read. The ratchet tree is in it.
+  ///
+  /// It is not encrypted, and whoever has it can join the group by external
+  /// commit, and remove a member with that commit. What to check before
+  /// applying one: `SECURITY.md`, known limitation 7.
   Future<Uint8List> exportGroupInfo({
     required List<int> groupIdBytes,
     required List<int> signerBytes,
@@ -3063,6 +3100,17 @@ class MlsEngineImpl extends RustOpaque implements MlsEngine {
     keyLength: keyLength,
   );
 
+  /// Makes one commit of what `options` name: members to add and to remove,
+  /// the extensions of the group context, new keys for this member, and the
+  /// pending proposals, except a ReInit.
+  ///
+  /// This is the one call that can leave the commit pending. With
+  /// `keepPending` the group stays in its epoch until `mergePendingCommit` or
+  /// `clearPendingCommit`. Without, the commit is applied to this engine's
+  /// group at once. If the delivery service then takes another member's
+  /// commit for the same epoch, this client is left in an epoch of its own.
+  ///
+  /// Fails while a commit of this member is pending.
   Future<CommitResult> flexibleCommit({
     required List<int> groupIdBytes,
     required List<int> signerBytes,
@@ -3104,6 +3152,9 @@ class MlsEngineImpl extends RustOpaque implements MlsEngine {
   /// under the same ID: replace only from a GroupInfo whose source the
   /// application trusts to speak for that group.
   ///
+  /// `leafNodeCapabilities` works as there too: a group can ask for more than
+  /// a leaf lists by default.
+  ///
   /// As there, the group is stored as joined before the delivery service has
   /// accepted the commit: if it does not, join again from a GroupInfo of the
   /// group's current epoch with `replaceStoredGroup: true`.
@@ -3118,6 +3169,7 @@ class MlsEngineImpl extends RustOpaque implements MlsEngine {
     required bool skipLifetimeValidation,
     Uint8List? credentialBytes,
     bool? replaceStoredGroup,
+    MlsCapabilities? leafNodeCapabilities,
   }) => RustLib.instance.api.crateApiEngineMlsEngineJoinGroupExternalCommitV2(
     that: this,
     config: config,
@@ -3130,14 +3182,31 @@ class MlsEngineImpl extends RustOpaque implements MlsEngine {
     skipLifetimeValidation: skipLifetimeValidation,
     credentialBytes: credentialBytes,
     replaceStoredGroup: replaceStoredGroup,
+    leafNodeCapabilities: leafNodeCapabilities,
   );
 
+  /// Applies the commit that `flexibleCommit` left pending with `keepPending`.
+  /// Call it once the delivery service has accepted that commit.
   Future<void> mergePendingCommit({required List<int> groupIdBytes}) =>
       RustLib.instance.api.crateApiEngineMlsEngineMergePendingCommit(
         that: this,
         groupIdBytes: groupIdBytes,
       );
 
+  /// Reads a message of another member or an external sender, and applies it:
+  /// an application message is decrypted and its key deleted, a proposal is
+  /// stored as pending, and a commit moves the group to its next epoch at
+  /// once.
+  ///
+  /// To judge a proposal or a commit first, pass the same bytes to
+  /// `inspectMessage`, which changes nothing. Do the same with an application
+  /// message that must not be lost, and save its text before you call this:
+  /// once this has returned, nobody can decrypt the message again, and an
+  /// application killed at that moment has no text and no key. README.md shows
+  /// the order. A commit that is applied here
+  /// replaces one this member has pending. An encrypted message of this
+  /// member's own cannot be read; its own pending commit is applied with
+  /// `mergePendingCommit`.
   Future<ProcessedMessageResult> processMessage({
     required List<int> groupIdBytes,
     required List<int> messageBytes,

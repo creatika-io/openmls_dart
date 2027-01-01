@@ -687,6 +687,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       cst_encode_opt_box_autoadd_mls_proposal_type(raw.proposalType),
       cst_encode_opt_box_autoadd_u_64(raw.messageEpoch),
       cst_encode_opt_list_prim_u_8_strict(raw.senderCredential),
+      cst_encode_opt_list_prim_u_8_strict(raw.aad),
     ].jsify()!;
   }
 
@@ -1216,6 +1217,7 @@ class RustLibWire implements BaseWire {
     bool skip_lifetime_validation,
     JSAny? credential_bytes,
     bool? replace_stored_group,
+    JSAny? leaf_node_capabilities,
   ) => wasmModule
       .wire__crate__api__engine__MlsEngine_join_group_external_commit_v2(
         port_,
@@ -1230,6 +1232,7 @@ class RustLibWire implements BaseWire {
         skip_lifetime_validation,
         credential_bytes,
         replace_stored_group,
+        leaf_node_capabilities,
       );
 
   void wire__crate__api__engine__MlsEngine_merge_pending_commit(
@@ -1464,6 +1467,7 @@ extension type RustLibWasmModule._(JSObject _) implements JSObject {
     bool skip_lifetime_validation,
     JSAny? credential_bytes,
     bool? replace_stored_group,
+    JSAny? leaf_node_capabilities,
   );
 
   external void wire__crate__api__engine__MlsEngine_merge_pending_commit(

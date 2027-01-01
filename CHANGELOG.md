@@ -4,6 +4,28 @@
 
 #### ✨ Highlights
 
+- **Merge upstream v5.1.0, v5.0.0 included, while retaining the Creatika
+  build** — openmls 0.10.0, SQLCipher 4.21.0 and, outside Apple platforms,
+  OpenSSL 4.1.0. ⚠ On the web `MlsEngine.create` upgrades the database once, and
+  no earlier release can open it after that. A 0x0001 group goes on with
+  members on crate 3.3.0 and on this build, and databases on the other
+  platforms open as they are. FRB stays at 2.14.0-beta.2, default ciphersuite
+  0x0001, SQLCipher on CommonCrypto on Apple, and package 3.2.1 and native
+  crate 3.3.0 remain unchanged. See the upstream 5.1.0 and 5.0.0 entries below
+  for details.
+- **Upstream v5.0.0's new API requires `full-api`** — `storeExternalPsk`,
+  `deleteExternalPsk`, `keyPackageRef`, `decodeGroupContextExtensions`,
+  `requiredCapabilitiesExtension` and `externalSendersExtension`. The default
+  bindings gain `ProcessedMessageResult.aad`,
+  `joinGroupExternalCommitV2(leafNodeCapabilities:)` and the enum value
+  `mls256DhkemP384Aes256GcmSha384P384`, a suite that only an
+  `all-ciphersuites` build runs. Upstream's `explicit_capabilities_test.dart`,
+  `group_context_extensions_test.dart`, `received_aad_test.dart` and
+  `returned_welcome_and_group_info_test.dart` move to `test_full_api/`.
+- **A leaf advertises the ciphersuite it is for, as upstream's does** — the
+  fork's own default, every suite the build executes, is gone; on the default
+  build both are 0x0001. A list that names a suite the build does not run is
+  still refused, now with upstream's error.
 - **Merge upstream v4.2.0 while retaining the Creatika build** — the web's
   WASM module ships in the package's `wasm/` as a Flutter web asset, and the
   build hook no longer does anything for the web, so the fork's `web_app_root`
@@ -15,11 +37,14 @@
   CommonCrypto on Apple, and package 3.2.1 and native crate 3.2.0 remain
   unchanged. See the upstream 4.2.0 and 4.1.0 entries below for details.
 - **The committed web module is the fork's own** — upstream's committed
-  module (crate 2.6.1, the whole API, FRB 2.13) is not this fork's build and
+  module (crate 3.1.0, the whole API, FRB 2.13) is not this fork's build and
   does not fit its bindings, so it is left out. `wasm/` holds the module of
   crate 3.3.0, which `make fetch-web` installed from the
   `creatika-io/openmls_dart` release with its checksum and build attestation
-  verified, recorded in `web_module.json`.
+  verified, recorded in `web_module.json`. ⚠ It was built before the merge of
+  v5.1.0 and does not fit the bindings here, and neither do the native
+  libraries of 3.3.0: no app can use this state before the next crate release,
+  and nothing at init says so.
 - **`processMessage` reports `messageEpoch` and `senderCredential` by
   default** — the two new fields of `ProcessedMessageResult` are in the
   default bindings, which the creatika app uses to tell who sent a message.
@@ -67,7 +92,7 @@
 - **A malformed X-Wing key from a peer no longer panics** — RUSTSEC-2026-0331,
   on the 0x004D suite only, which only an `all-ciphersuites` build has.
 - **The default native library runs only ciphersuite 0x0001 (breaking)** — the
-  `all-ciphersuites` Cargo feature restores the other twelve.
+  `all-ciphersuites` Cargo feature restores the other thirteen.
 - **The default bindings export only what the creatika app calls
   (breaking)** — the `full-api` Cargo feature restores the rest.
 - **The native library is less than half its size** — together with
@@ -78,8 +103,8 @@
   `Openmls.init()`** — native platforms; see *Fixed*.
 - **Web apps built with `--wasm` (dart2wasm) now work** — the bindings are
   regenerated with `flutter_rust_bridge` 2.14.0-beta.2, a prerelease.
-- **openmls v0.9.2** — fixes GHSA-94v4-rg25-x625 and GHSA-p276-g3f3-wwgh,
-  alongside the previous 0.9.1 fix.
+- **openmls v0.10.0** — on top of the fixes for GHSA-94v4-rg25-x625 and
+  GHSA-p276-g3f3-wwgh in 0.9.2 and the one in 0.9.1.
 - **openmls_frb v3.3.0** — Rust FFI bindings
 
 #### Changed (Breaking)
@@ -392,6 +417,559 @@
   move with the openmls release that requires them.
 
 ---
+
+## [5.1.0] - 2026-12-29
+
+### For Users
+
+#### ✨ Highlights
+
+- **⚠ On the web there is no way back to 5.0.0 or earlier** — `MlsEngine.create`
+  upgrades the database of a web application, and no earlier release can open it
+  after that. Read *Changed* before you deploy. Databases on the other platforms
+  stay as they are.
+- **On the web, one entry's value can no longer be put in another's place** — see
+  *Security*.
+- **On the web, a page that was reloaded no longer damages the memory of the new
+  one** — in Chrome it could; see *Fixed*.
+- **On the web, a call now waits until the browser has handed its result to the
+  disk** — see *Fixed*.
+- **A desktop program no longer runs a library planted in the directory it is
+  started in** — see *Security*.
+- **A way to receive messages without losing one** — for an application that is
+  killed between the decryption and its own database; see *Documentation*.
+- **openmls v0.10.0** — unchanged this release
+- **openmls_frb v3.1.0** — Rust FFI bindings
+
+#### Changed
+
+- **A web database is upgraded once, when `MlsEngine.create` opens it** — every
+  value is encrypted again, for the entry it is stored under. That happens as a
+  whole or not at all. If the tab is closed, there is no room or an entry does
+  not decrypt, the database stays as it was, the engine works with it as 5.0.0
+  did, and the next `create` tries again. **Action required** for web
+  applications:
+  - Look at what the build that is out now does when `create` fails. If it deletes
+    the database and starts over, a tab that still runs it does that to an
+    upgraded one, and the groups are gone. Then ship a build that does not, and
+    upgrade only once no page runs the old one any more.
+  - Deploy this release to every page of the site that uses the database. Code
+    that is still running with an earlier one, in an open tab for example, gets a
+    `VersionError` from every call until the page is reloaded. It changes nothing.
+  - To take the site back to an earlier state, build that state with this release.
+  - Do not delete a database because `create` failed. The groups in it are as they
+    were.
+  - Do not copy a database under another name: the copy no longer opens.
+
+  README.md, *Web: databases of 5.0.0 and earlier are upgraded, and there is no
+  way back*, has the details.
+- **`schemaVersion()` returns 2 on the web** — and 1 for a database whose upgrade
+  has not succeeded yet. On the other platforms it stays 1.
+- **`create` has two new errors on the web** — *"The browser did not open the
+  database in time"*, when another tab or other code in the page keeps the database
+  open for longer than 30 seconds, and *"This database has the number of an upgraded
+  one, but its entries are in the format of an earlier release"*, when an upgrade did
+  not succeed and the browser goes on giving the database the new number, as old
+  versions of Chrome do while other code keeps it open.
+- **On the web, an engine whose database is deleted has to be created again** —
+  whether the application deleted it, the user or the browser. Until an engine is
+  created for it, in this tab or another, every call fails and saves nothing, and
+  `isClosed()` still returns `false`. Up to 5.0.0 the next call made an empty
+  database, as if there had never been a group.
+
+#### Security
+
+- **On the web, one entry's value could be put in another's place** — each value
+  in IndexedDB was encrypted, but not for the entry it is stored under. Whoever
+  can write to the site's IndexedDB, a script on the same origin for example,
+  could swap values between groups without the encryption key: a group's messages
+  then went out encrypted with keys that the members of another group have,
+  `exportSecret` returned another group's secret, or a group's commits and
+  proposals went out unencrypted. Each value now opens only in the entry and the
+  database it was encrypted for. An older value can still be put back in its own
+  entry, and what was swapped before the upgrade stays swapped; `SECURITY.md`,
+  Section C and known limitation 26, says what remains. The other platforms were
+  not affected.
+- **A desktop program loads no library from the directory it is started in** — a
+  program built with `dart build cli`, or a Flutter desktop app in release mode,
+  looked for the native library under its working directory as well, and in
+  `.dart_tool/lib/` there before its own copy. Started in a directory where
+  somebody else had put a library under that name, an unpacked archive for
+  example, it ran that library's code. This is so in 5.0.0 and earlier, except for
+  macOS apps in the App Sandbox, which Flutter turns on by default. Such a program
+  now loads only the library it was shipped with; on Linux it asks the system
+  after that. **Action required** if yours relied on a library in the working
+  directory: pass its path as `libraryPath` to `Openmls.init`. `dart run`, tests,
+  and debug and profile builds look where they did. `SECURITY.md`, *Load-time
+  resolution is not re-verified*, lists the places.
+
+#### Fixed
+
+- **On the web, a page frees only its own objects** — when a page was reloaded, or
+  another page of the site followed it in the same tab, Chrome went on freeing what
+  the old page had left: engines, key pairs, credentials. It did that in the memory
+  of the new page, where other things lie at those addresses, and changed them. Calls
+  could then fail, with *"decrypt failed"* or as if the engine had been closed, and
+  what was being saved at that moment could be stored damaged. This is so in 5.0.0 and
+  earlier, in Chrome 113 as in Chrome 159, and so presumably in the browsers that are
+  built on it; in the same tests Firefox and WebKit, the engine of Safari, did not do
+  it. A page that still runs an earlier release cannot do it to one that runs this. An
+  application has nothing to change. An entry that is already damaged stays so: none
+  was seen in the tests, and README.md, *Web: databases of 5.0.0 and earlier are
+  upgraded, and there is no way back*, says how one shows and what to do.
+- **`Openmls.init()` may be called again while it is still running** — the second
+  call now waits for the first, and tries itself if that one fails. Up to 5.0.0 one of
+  the two failed, on every platform. Two widgets that are built together make two such
+  calls when each calls `init()`.
+- **On the web, a call waits until the browser has handed its result to the disk**
+  — the browser could report a write as saved earlier than that, and a power cut
+  then took it back after the application had sent the message or the commit. Every
+  write now asks for `durability: "strict"`, which took under 2 ms more per call in
+  Chrome on a laptop. Browsers know it since Chrome 83, Firefox 126 and Safari 15; an
+  older one goes on as before.
+- **A write the browser refuses halfway leaves nothing behind** — if it threw on
+  one entry, the entries before it were saved.
+- **On the web, an engine keeps out of a database that is no longer its own** — an
+  application may delete the database of one account and make another's under the
+  same name while an engine of the first still runs in another tab. A value that
+  engine then stored made every call for a group of the second account fail. Now
+  the engine's own calls fail and change nothing.
+- **A call that fails on the web closes its connection to the database** — it
+  stayed open until the garbage collector found it, and kept the database from
+  being deleted.
+- **On a page without a secure context, `create` says so** — *"crypto.subtle
+  requires a secure context (HTTPS or localhost)"* instead of a `TypeError` of
+  the browser's.
+- **The error for a busy web database names the time it waited** — it said 5000 ms
+  after `create` had waited for 30 seconds.
+
+#### Documentation
+
+- **How to receive a message without losing it** — `processMessage` deletes the
+  key of a message, so an application that is killed before it has saved the text
+  has lost it. README.md shows the order that avoids this: `inspectMessage`, save,
+  `processMessage`.
+- **Ask the browser to keep the database** — a browser may delete everything a site
+  has stored, the groups included, when the disk runs full. That is so with every
+  release of this package. README.md shows how to ask it not to, and it is best
+  done before the upgrade.
+- **On the web every engine needs a secure context** — README.md, `SECURITY.md`
+  and the API reference said that over plain `http` only the protection against a
+  second tab is missing. No engine can be created there.
+
+### For Contributors
+
+#### Added
+
+- **Browser tests for the upgrade of a web database** — with a database that the
+  published 5.0.0 made, with every single request of the upgrade failing in five
+  ways, and with a browser that gives the database the new number while it is still
+  taking an upgrade back, as Chrome 109 and 113 do.
+- **Tests that a page of the web frees only its own objects** — in the browser, and
+  one on the VM that fails when the bindings hand out a type whose function
+  `lib/src/platform/rust_api_web.dart` does not take over.
+- **The browser tests also run in Firefox and Safari** — `web-engines.yml`, and
+  here `make test-web WEB_BROWSER=firefox`; in Safari in a private window, the
+  only kind its driver opens. The three browsers
+  keep IndexedDB in different ways: a draft of the upgrade, never released, could
+  leave a half upgraded database in Firefox and Safari and not in Chrome. A run in
+  which no test had begun, seen once in Safari, is started again.
+
+#### Changed
+
+- **The migration skill describes the web as it is now** — the recipe it had could
+  leave a database half migrated.
+- **Copier template v4.29.0 → v4.31.0** — `make release-frb` lists the
+  direct dependencies and the C code that moved since the last crate release,
+  and warns when the newest Rust has not been through `Tests`. The native build
+  refuses a Linux library that needs a newer glibc than the README names
+  (`linux_min_glibc`, 2.38). That build and the upload to pub.dev no longer
+  touch the Actions cache. Jobs of a release that never got a runner run again,
+  five times at most. `make setup-repo-protections` turns on Dependabot alerts.
+  The integration job on API 24 installs the app with `--no-streaming`: adb's
+  streamed install hung in one such job of six. `make build-android` builds the
+  three ABIs the release ships. `make test-web` runs the browser it names,
+  whatever driver the environment holds.
+- **The example app builds with Xcode 27** — its targets are iOS 15.0 and macOS
+  12.0, the oldest Xcode 27 accepts. The library's own, 13.0 and 10.15, do not
+  change.
+
+## [5.0.0] - 2026-12-26
+
+### For Users
+
+#### ✨ Highlights
+
+- **openmls v0.10.0** — the fix for a possible timing leak in P-256 and P-384
+  arithmetic; see *Security*.
+- **A security fix for commits made while a pre-shared key proposal is
+  pending** — see *Security*.
+- **Secrets that outlived their use are deleted** — copies of signature keys,
+  keys of update proposals, past epochs, and what the journal file next to the
+  database kept; see *Security*.
+- **External pre-shared keys work** — a member can store the key a proposal
+  names, and then commit it; see *Added*. `proposeExternalPsk` now asks for that
+  first **(breaking)**.
+- **A call on the web fails when the browser could not save its result** — it
+  used to report success; see *Fixed*.
+- **The post-quantum suites follow the current drafts** **(breaking)** — groups
+  of earlier releases on eight of the nine ML-KEM suites do not carry over, and
+  on the ninth, 0x0906, all members have to upgrade together. X-Wing and the
+  classical suites are not affected; see *Changed (Breaking)*.
+- **A leaf advertises the ciphersuite it is for, not every one** **(breaking)**
+  — and a list you give may name only suites this build runs; see *Changed
+  (Breaking)*.
+- **Key packages and groups with X.509 credentials or leaf extensions work
+  without naming capabilities** — see *Fixed*.
+- **A P-384 suite registered with IANA** —
+  `MlsCiphersuite.mls256DhkemP384Aes256GcmSha384P384`.
+- **SQLCipher 4.21.0 and OpenSSL 4.1.0** — in the native libraries, up from
+  4.6.1 and 3.6.3. Databases of earlier releases open as they are.
+- **openmls_frb v3.0.0** — Rust FFI bindings
+
+#### Added
+
+- **`MlsCiphersuite.mls256DhkemP384Aes256GcmSha384P384`** — DHKEM(P-384),
+  AES-256-GCM, SHA-384 and ECDSA P-384, which RFC 9420 registers as 0x0007.
+  `supportedCiphersuites()` returns it: fourteen suites, four of them
+  registered with IANA.
+- **`storeExternalPsk` and `deleteExternalPsk`** — an external pre-shared key
+  (RFC 9420 §8.4) is one the members agreed on outside MLS; a commit mixes it
+  into the group's secrets, and only members that have it can follow.
+  `proposeExternalPsk` has been there since 1.0.0, but no call stored the key, so
+  no member could commit its proposal, process such a commit or join from its
+  Welcome. Which key a proposal wants is in `externalPskId`: of
+  `StagedProposalInfo` when it comes in, of `MlsPendingProposalInfo` while it is
+  pending.
+- **`leafNodeCapabilities` on `joinGroupExternalCommit` and
+  `joinGroupExternalCommitV2`** — what the leaf of the new member lists. Only
+  with it can a client join from outside a group that has both Basic and X.509
+  credentials, an extension of the application's own in its context, or a
+  RequiredCapabilities extension that asks for more than the leaf uses.
+- **`aad` of a received message** — `processMessage`,
+  `processMessageWithInspect` and `inspectMessage` return the additional
+  authenticated data the sender attached, empty when there is none. Three calls
+  could send it, and none read it.
+- **`decodeGroupContextExtensions`** — takes apart the list of extensions that
+  `groupExtensions` and `exportGroupContext` return.
+  `updateGroupContextExtensions` and `proposeGroupContextExtensions` replace that
+  list as a whole, so to change one extension an application has to know the
+  others.
+- **`requiredCapabilitiesExtension` and `externalSendersExtension`** — make the
+  two extensions of RFC 9420 that an application sets in a group: what every
+  member has to support, and who may send proposals without being a member.
+  Applications had to encode the bytes themselves.
+- **`committerSignatureKey` in `StagedCommitInfo`** — the signature key in the
+  committer's new leaf; see *Security*.
+- **`keyPackageRef`** — the reference `deleteKeyPackage` takes, made from the
+  bytes of a key package, one of an earlier release included. Applications had to
+  compute it themselves.
+
+#### Changed (Breaking)
+
+- **Groups on eight ML-KEM suites do not carry over from earlier releases** —
+  OpenMLS 0.10 follows newer revisions of `draft-ietf-mls-pq-ciphersuites` and
+  `draft-ietf-hpke-pq`. All nine ML-KEM suites derive the key pairs of a commit
+  differently, so a client on this release and one on 4.2.0 or earlier cannot
+  work in one group. Eight of them have new code points as well (the README
+  lists the old and the new ones), and a group keeps its suite: to change it,
+  MLS replaces the group. A group an earlier release made on one of the eight
+  can still be read, but it takes no further commit of another member, not even
+  one an earlier release made; every call that makes something for the other
+  members fails and says why, and key packages of earlier releases are refused. A
+  group on the
+  ninth suite, 0x0906, goes on once all its members have upgraded and nothing an
+  earlier release made for it, a commit or a Welcome for example, is still under
+  way; no call fails when a client is too early. **Action required:** if your
+  users update on their own, first replace such groups by groups on X-Wing or a
+  classical suite, in an update of your app that still uses 4.2.0; a suite with
+  another signature algorithm takes new signature keys. Otherwise
+  stop making commits in them, let every client process what has been sent, and
+  update all of them before one commits again. On the eight suites, then read
+  the list of members, delete the group with `deleteGroup`, publish new key
+  packages in place of the old ones and create the group anew (the README has
+  the steps), and replace the raw code points of these suites in
+  `MlsCapabilities.ciphersuites`. The message history your application keeps is
+  not affected, since this package stores no messages. X-Wing (0x004D) and the
+  classical suites carry over, and members on both releases work in one group,
+  except that some commits leave a member on 4.2.0 behind: the README lists
+  them. For X-Wing this package turns on OpenMLS's
+  `legacy-pq-key-derivation`, which derives keys as the X-Wing draft says;
+  OpenMLS 0.10 by default does not, so a member built on OpenMLS itself has to
+  turn it on too.
+- **A leaf advertises only the ciphersuite it is for, unless told otherwise** —
+  without `capabilities`, or with an empty list in `MlsCapabilities`, a leaf got
+  fixed lists: every suite, the experimental ones included, Basic credentials,
+  no extension. An empty list now stands for what the leaf itself uses: its
+  suite, its credential's type, its extensions' types. Groups are unaffected,
+  since members only check that a leaf lists their group's own suite, and a leaf
+  made by an earlier release keeps its lists through every commit of its member.
+  **Action required:** if your clients choose a suite by reading each other's
+  `capabilities.ciphersuites`, pass that list explicitly. To narrow a leaf an
+  earlier release made, give `proposeSelfUpdate` its `leafNodeCapabilities`.
+- **Capabilities that leave out what the leaf uses are refused** —
+  `createGroupWithBuilder`, `createKeyPackageWithOptions`, the self-update
+  proposals and `selfUpdateWithNewSigner` fail when the lists of the new leaf,
+  given in `MlsCapabilities` or kept by an update, lack its own suite,
+  credential type or extension types, those of the key package around it
+  included. An update proposal also fails when they lack a credential type
+  another member uses, or what the group's RequiredCapabilities ask for. Most of
+  these calls used to succeed, and every other client then refused the leaf.
+  **Action required:** put what the leaf uses into a list you give, or leave the
+  list empty, and give an update that brings a new extension type its
+  `leafNodeCapabilities`. Before `selfUpdateWithNewSigner` brings a credential
+  of another type, that type has to be in the lists of every member's leaf, this
+  member's included: each of them adds it with `proposeSelfUpdate` and
+  `leafNodeCapabilities`.
+- **Capabilities may list only the ciphersuites this build runs** — the calls
+  that take `MlsCapabilities` accepted every code point OpenMLS knows, those the
+  package cannot run included: 0x0004 to 0x0007 up to 4.2.0 (X448, P-521 and
+  P-384). The leaf then offered its peers a suite its client could not use. Such
+  a list is now refused, with an error that names the code point; 0x0007 stays
+  valid, since this release runs it. A leaf made earlier with such a list goes
+  on working and keeps the list until `proposeSelfUpdate` replaces it with
+  `leafNodeCapabilities`. **Action required:** keep only the values of the
+  README's two suite tables in the lists you pass, one read back from an earlier
+  leaf with `groupOwnLeafNode` included.
+- **`createGroupWithBuilder` refuses `groupContextExtensions` that the creator's
+  leaf does not support** — the group used to be created, and every commit of
+  its creator then failed ("Extensions are not acceptable."). **Action
+  required:** list the types of the application's own extensions in
+  `capabilities.extensions`, and what a RequiredCapabilities extension asks for
+  in the list it concerns.
+- **`proposeExternalPsk` asks for the key first, and makes the nonce itself** —
+  a proposal for a key this member has not stored is refused. It used to be made,
+  and every commit of the group then failed until the proposal was dropped. A
+  nonce has to be random and as long as the hash of the group's ciphersuite, so
+  `pskNonce` is gone. **Action required:** call `storeExternalPsk` before it, and
+  drop the argument.
+- **`joinGroupFromWelcome` and `joinGroupFromWelcomeWithOptions` no longer take
+  `signerBytes`** — joining signs nothing, and the two calls had no use for it.
+  **Action required:** drop the argument. Every call that signs still takes the
+  signer.
+- **Others can join from every `groupInfo` and `welcome` a call returns** — each
+  is now the MLS message the joining calls read. Eight calls left the header of
+  that message out of the GroupInfo: `addMembers`, `addMembersWithoutUpdate`,
+  `removeMembers`, `selfUpdate`, `selfUpdateWithNewSigner`,
+  `commitToPendingProposals`, `updateGroupContextExtensions` and
+  `joinGroupExternalCommit`. The two self-updates left it out of the Welcome too,
+  so a member they added from a pending proposal could not join. **Action
+  required:** if your application adds the header itself, do so only to a
+  GroupInfo that does not start with the bytes 0, 1, 0, 4 and to a Welcome that
+  does not start with 0, 1, 0, 3: what a member on 4.2.0 sends, or an earlier
+  release returned, can still be without it. If the header is added where the
+  bytes are read, every client needs that check before the first one upgrades.
+  Code that reads a GroupInfo or a Welcome alone has to skip the header where
+  there is one.
+- **`MlsCiphersuite` has a new value** — see *Added*. **Action required:** an
+  exhaustive `switch` over it needs one more case.
+
+#### Changed
+
+- **`deleteKeyPackage` returns whether there was a key package to delete** — a
+  reference that matched none went unnoticed.
+- **Another member's commit that carries a ReInit closes the group** —
+  `groupIsActive` returns false once it is applied, as RFC 9420 §11.2 requires.
+  Earlier releases applied it and went on in a group the others had closed.
+  This package has no call that proposes a ReInit or creates the successor
+  group, and still leaves a pending one out of every commit it makes.
+- **External senders can propose a pre-shared key or a ReInit** —
+  `processMessage` used to refuse both from a sender in the group's
+  `ExternalSenders`. A member whose client is not built on this package may
+  commit such a ReInit, which closes the group. While a proposal of a pre-shared
+  key is pending, from an external sender or from a member as before, a member
+  that does not have the key can neither send nor commit, except with
+  `flexibleCommit` and `consumePendingProposals: false`. `SECURITY.md` (known
+  limitation 8) says what to do about one.
+- **SQLCipher 4.21.0 with SQLite 3.54.1 and OpenSSL 4.1.0 in the native
+  libraries** — up from 4.6.1, 3.46.1 and 3.6.3. OpenSSL no longer supports its
+  3.6 series. Databases of earlier releases open as they are. If a page of the
+  database is damaged, the first call that reads it stops the engine: calls for
+  every group fail until it is closed and created again, except reads that
+  SQLite still answers from memory. Earlier releases refused only the calls that
+  read the page.
+- **Other dependencies of the native libraries and the web module move to their
+  latest compatible releases** (`rust/Cargo.lock`, #113, #115) — besides those
+  OpenMLS 0.10.0 brings: among them `getrandom` 0.4.3 → 0.4.4 and `rand_chacha`
+  0.10.0 → 0.10.1, through which OpenMLS gets its random numbers; `tokio`
+  1.54.1 → 1.55.0; and `cc` 1.13.0 → 1.15.0, which compiles the bundled
+  SQLCipher and OpenSSL.
+
+#### Security
+
+- **Commits made while a pre-shared key proposal is pending** — this release
+  fixes a security problem with them. The details will follow in a security
+  advisory of this repository. With an earlier release, look for a
+  `preSharedKey` in `groupPendingProposals` before every commit, and call
+  `clearPendingProposals` first if there is one.
+- **A commit from outside the group that removes a member: compare signature
+  keys too** — `SECURITY.md` and the API reference of `inspectMessage` advised to
+  compare only the credentials of the joiner and of the member it removes. Anyone
+  can put another's name in a credential, so somebody else could pass that check.
+  An application that relies on it should also compare the new
+  `committerSignatureKey` with the key of that member.
+- **P-256 and P-384 no longer run on the arithmetic
+  [RUSTSEC-2026-0387](https://rustsec.org/advisories/RUSTSEC-2026-0387) names**
+  — the native libraries and the web module carry `crypto-bigint` 0.7.12, past
+  the fix. It is designed to run in constant time; whether the compiled code
+  does was not measured. `SECURITY.md` (known limitation 15) says which suites
+  of earlier releases the advisory concerns.
+- **A lower limit of past epochs deletes the oldest ones, not the newest** —
+  `setPastEpochDeletionPolicyMaxEpochs`, and `setConfiguration` with a lower
+  `maxPastEpochs`, kept the wrong epochs in a group that had kept all of them or
+  had not reached its old limit: of five past epochs and a new limit of two,
+  4.2.0 keeps the first two. So secrets the call was meant to delete stayed
+  readable until as many commits as the new limit had followed, and messages
+  delayed from the last epochs could no longer be read. `SECURITY.md` (known
+  limitation 21) has a way round it for earlier releases.
+- **The private key of an own update proposal goes when the proposal does** —
+  `proposeSelfUpdate` and `proposeSelfUpdateWithNewSigner` store the private key
+  of the leaf they propose. Earlier releases deleted it only once a commit had
+  taken the proposal up. It stayed in the database when the proposal was
+  cleared, withdrawn or left out of a commit, when the group was deleted or
+  replaced, and when the member was removed. A removed member's private keys of
+  the last epoch now go as well, not only with `deleteGroup`. Keys an earlier
+  release left behind stay; `SECURITY.md` (known limitation 22) says what they
+  can open.
+- **Signature keys are no longer copied into the database** — the calls that
+  create or join a group, or change its signer, stored the signer they were
+  given. Nothing read that copy, and no call deleted it. This release stores
+  none, and deletes the copies of earlier releases when it opens the database;
+  see known limitation 25 in `SECURITY.md`.
+- **A group put in the place of another is refused** — whoever can write to a web
+  application's IndexedDB can move its entries about, though not read them. With
+  the entries of one group in the place of another's, the application read and
+  answered the wrong one. Every call now checks the ID of the group it has
+  loaded. Section C of `SECURITY.md` says what stays possible.
+- **The engine wipes more of its copies of the database key and of what it
+  stores** — the key also when opening the database fails, and on the web the
+  buffers in which the key and every entry pass through the browser.
+- **Deleted secrets no longer stay in the journal file** — on native platforms
+  SQLite keeps `<db_path>-journal` next to an open database, and it held the
+  pages the last operations had changed as they were before, encrypted like the
+  database, until `close()`, or longer after a crash. It is now emptied with
+  every operation that writes, one an earlier release left behind included.
+  `SECURITY.md` (known limitation 24) has a way round it for earlier releases.
+- **The error for signer bytes that cannot be read no longer quotes them** —
+  given JSON that holds the private key as text, which is not what
+  `serializeSigner` returns, every call that takes a signer put that text into
+  its error message, from where it could reach a log.
+
+#### Fixed
+
+- **A call on the web fails when the browser could not save its result** — when
+  the disk or the site's storage quota is full, a browser can accept every write
+  of an operation and still roll them all back at the end. The call then
+  returned its message, commit or key package as if the state behind it had been
+  saved. It now fails, and nothing has changed. `SECURITY.md` (known limitation
+  23) says what that could do in earlier releases.
+- **Key packages and groups with X.509 credentials or leaf extensions work
+  without naming capabilities** — the default lists named Basic credentials and
+  no extension. So a key package with an X.509 credential or an extension of the
+  application's own was made, and whoever added it refused it, and
+  `createGroupWithBuilder` refused `leafNodeExtensions`. A group whose members
+  use several credential types still needs them all in every member's
+  `capabilities.credentials`. A client with an X.509 credential can now also
+  join by external commit; if some members use Basic ones, it has to list both
+  types in `leafNodeCapabilities`. In earlier releases the call succeeded, and
+  the members refused the commit.
+- **`flexibleCommit` with `consumePendingProposals: false` needs no key of a
+  proposal it leaves out** — it asked for the key of a pending pre-shared key
+  proposal all the same, so a member that did not have it could not commit.
+- **A proposal that comes in twice is kept once** — `groupPendingProposals`
+  listed it twice.
+- **`deleteGroup` deletes a group that no longer loads** — it loaded the group
+  first, so one whose entries OpenMLS could not read stayed. The private key of an
+  update proposal stays if the stored leaf it belongs to does not read.
+- **A member cannot take another member's signature key** —
+  `selfUpdateWithNewSigner` and `proposeSelfUpdateWithNewSigner` refuse it, and
+  `processMessage` refuses a commit that does it. All of them used to go through,
+  and nobody could join the group from then on. OpenMLS does not check it in an
+  update proposal that another member sends.
+- **A signer for another signature algorithm is refused** — `createGroup`,
+  `createGroupWithBuilder` and the two external joins took one. Nobody could join
+  the group then, and no member accepted the external commit.
+- **`joinGroupExternalCommit` says why the commit could not be made** — the error
+  gave no reason.
+- **The error for a database key of the wrong length says how long it was** — it
+  always said 0.
+- **Members that use GREASE extension types are accepted** — a peer on another
+  MLS implementation may put them into its leaf or key package (RFC 9420 §13.5).
+  A member that is still on 4.2.0 refuses the commit that adds such a peer, and
+  is left behind: add one only when all members have upgraded.
+
+#### Documentation
+
+- **The API reference describes the calls that make or drop a commit** — which
+  of them apply it at once and what that means when another member's commit
+  wins, and that `clearPendingProposals` drops proposals here only.
+- **`":memory:"` is not in memory on the web** — it is an ordinary IndexedDB
+  database under a random name, which stays in the browser. The README, the API
+  reference and `SECURITY.md` say so now.
+- **`decodeExternalSenders` takes the data of one extension** — as
+  `StagedCommitInfo.groupContextExtensions` and `decodeGroupContextExtensions`
+  report it. The API reference also named `exportGroupContext`, which returns all
+  extensions encoded as one list, as `groupExtensions` does: given that list, the
+  call fails or returns an external sender the group does not have.
+- **An extension of the application's own needs its type in
+  RequiredCapabilities** — in the same list, and every member has to support what
+  RequiredCapabilities names. `updateGroupContextExtensions` and `flexibleCommit`
+  fail when the type is missing there, or in the leaf of a member of the group,
+  and so does a commit that takes up a proposal with such a list. That is as
+  before, but the API reference did not say so.
+- **Linux needs glibc 2.38 or later** — as before, but nothing said so.
+- **`SECURITY.md` and the README name `'wasm-unsafe-eval'` in the Content
+  Security Policy they recommend** — `init()` cannot load the module without it.
+- **`SECURITY.md` says more of what stays readable** — on the web the names of the
+  database's entries, group IDs among them, are not encrypted. On native
+  platforms SQLite keeps recently used pages decrypted in memory until `close()`.
+  It also said that secrets are cleaned up at a known time without `dispose()`,
+  that the builds are reproducible, which nothing checks, and that an engine runs
+  in a web worker, which it does not.
+
+### For Contributors
+
+#### Changed
+
+- **Rust 1.94.0 is the minimum** — OpenMLS 0.10.0 needs it.
+- **`CONTRIBUTING.md` matches the code again** — its example of an engine method
+  did not compile, and it said that `make test` builds the library.
+- **`rusqlite` 0.44, with an empty crate in place of `openmls_sqlite_storage`**
+  — nothing here builds OpenMLS's own storage crate, but cargo resolves it, and
+  it would hold `rusqlite` at 0.41. The SQLCipher 4.19.0 of that version can
+  damage a database when the process exits in the middle of a write.
+  `[patch.crates-io]` puts `rust/stand-ins/openmls_sqlite_storage` in its place,
+  which also keeps that crate's own dependencies out of `Cargo.lock`. Dependabot
+  has no ceiling for `rusqlite` any more.
+- **The advisory lists in `.cargo/audit.toml` and `rust/deny.toml` are empty** —
+  RUSTSEC-2026-0329, -0330, -0331, -0387, -0459 and -0620 no longer apply.
+  -0173 (`proc-macro-error2` is unmaintained) still does, but needs no entry:
+  cargo-deny reports an unmaintained crate only as a direct dependency.
+  `rust/deny.toml` accepts the `blessing` and `WTFPL` licences for
+  `sqlcipher-src` alone.
+- **A known-answer test pins how X-Wing key pairs are derived** — losing the
+  `legacy-pq-key-derivation` feature breaks no build and no group whose members
+  all run one release.
+- **`getrandom` is declared once** — versions 0.2 and 0.3 left the graph.
+- **GitHub Actions move to newer releases** (#112, #116) —
+  `create-github-app-token` v3.5.0, `create-pull-request` v8.1.4, `setup-dart`
+  v1.9.0 and `claude-code-action` v1.0.298. `setup-dart` 1.9.0 restores the SDK
+  from the Actions cache unless told not to, in the job that uploads to pub.dev
+  as well; it is told not to.
+- **Copier template v4.28.2 → v4.29.0** — the Android jobs of the integration
+  tests keep the modules Gradle downloads between runs and repeat a build that
+  Maven Central answered with 429 Too Many Requests. `repair-build.yml` refuses
+  a repair that changes `deny.toml`, `.deny.toml` or anything under `.cargo/`,
+  since those decide what a dependency check accepts, and lists both sides of a
+  rename in its path checks. The step that writes the CHANGELOG entry of an
+  upstream update gets its token, without which its GitHub API calls ran
+  anonymously, and a new test looks for other steps that lack one.
+- **Copier template v4.28.0 → v4.28.2** — the checks that run after an upload to
+  pub.dev are rerun by themselves when GitHub gave them no runner:
+  `rerun-unstarted.yml` watches `Publish to pub.dev` too, and recognizes it by
+  the workflow's path, since `workflow_run.name` is the title of the run. A
+  failed publish job still waits for a person, because running it again could
+  upload again. The fix in 4.28.1 came with the adoption of 4.28.0 (#107).
 
 ## [4.2.0] - 2026-12-14
 
@@ -1045,7 +1623,9 @@
 3.3.0 and everything before it are in
 [CHANGELOG-ARCHIVE.md](https://github.com/djx-y-z/openmls_dart/blob/main/CHANGELOG-ARCHIVE.md).
 
-[Unreleased]: https://github.com/djx-y-z/openmls_dart/compare/v4.2.0...HEAD
+[Unreleased]: https://github.com/djx-y-z/openmls_dart/compare/v5.1.0...HEAD
+[5.1.0]: https://github.com/djx-y-z/openmls_dart/compare/v5.0.0...v5.1.0
+[5.0.0]: https://github.com/djx-y-z/openmls_dart/compare/v4.2.0...v5.0.0
 [4.2.0]: https://github.com/djx-y-z/openmls_dart/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/djx-y-z/openmls_dart/compare/v4.0.0...v4.1.0
 [4.0.0]: https://github.com/djx-y-z/openmls_dart/compare/v3.3.0...v4.0.0

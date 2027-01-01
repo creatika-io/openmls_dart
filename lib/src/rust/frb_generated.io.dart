@@ -820,6 +820,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     wireObj.sender_credential = cst_encode_opt_list_prim_u_8_strict(
       apiObj.senderCredential,
     );
+    wireObj.aad = cst_encode_opt_list_prim_u_8_strict(apiObj.aad);
   }
 
   @protected
@@ -1647,6 +1648,7 @@ class RustLibWire implements BaseWire {
     bool skip_lifetime_validation,
     ffi.Pointer<wire_cst_list_prim_u_8_strict> credential_bytes,
     ffi.Pointer<ffi.Bool> replace_stored_group,
+    ffi.Pointer<wire_cst_mls_capabilities> leaf_node_capabilities,
   ) {
     return _wire__crate__api__engine__MlsEngine_join_group_external_commit_v2(
       port_,
@@ -1661,6 +1663,7 @@ class RustLibWire implements BaseWire {
       skip_lifetime_validation,
       credential_bytes,
       replace_stored_group,
+      leaf_node_capabilities,
     );
   }
 
@@ -1680,6 +1683,7 @@ class RustLibWire implements BaseWire {
             ffi.Bool,
             ffi.Pointer<wire_cst_list_prim_u_8_strict>,
             ffi.Pointer<ffi.Bool>,
+            ffi.Pointer<wire_cst_mls_capabilities>,
           )
         >
       >(
@@ -1701,6 +1705,7 @@ class RustLibWire implements BaseWire {
               bool,
               ffi.Pointer<wire_cst_list_prim_u_8_strict>,
               ffi.Pointer<ffi.Bool>,
+              ffi.Pointer<wire_cst_mls_capabilities>,
             )
           >();
 
@@ -2459,4 +2464,6 @@ final class wire_cst_processed_message_result extends ffi.Struct {
   external ffi.Pointer<ffi.Uint64> message_epoch;
 
   external ffi.Pointer<wire_cst_list_prim_u_8_strict> sender_credential;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> aad;
 }

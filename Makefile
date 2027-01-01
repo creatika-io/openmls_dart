@@ -46,11 +46,11 @@ help:
 	@echo "  SETUP"
 	@echo "    make setup                        - Full setup (FVM + Rust tools)"
 	@echo "    make setup-fvm                    - Install FVM and project Flutter version only"
-	@echo "    make setup-rust-tools             - Install Rust tools (cargo-audit, frb codegen)"
+	@echo "    make setup-rust-tools             - Install Rust tools (cargo-audit, cargo-deny, frb codegen)"
 	@echo "    make setup-frb-codegen            - Install pinned flutter_rust_bridge_codegen"
 	@echo "    make setup-android                - Install Android build tools (cargo-ndk)"
 	@echo "    make setup-web                    - Install web build tools (wasm-pack $(WASM_PACK_VERSION))"
-	@echo "    make setup-repo-protections       - Apply GitHub rulesets, Actions settings + both release environments (needs gh admin)"
+	@echo "    make setup-repo-protections       - Apply GitHub rulesets, settings, alerts + both release environments (needs gh admin)"
 	@echo ""
 	@echo "  BUILD & CODEGEN"
 	@echo "    make codegen                      - Generate Dart bindings from Rust code"
@@ -130,7 +130,7 @@ help:
 	@echo "    make rust-check                   - Check Rust code compiles"
 	@echo "    make rust-check-ios               - Type-check the iOS targets"
 	@echo "    make rust-test                    - Run Rust unit tests"
-	@echo "    make test-web                     - Run the crate's browser tests (headless Chrome)"
+	@echo "    make test-web                     - Run the crate's browser tests (Chrome, or WEB_BROWSER=firefox|safari)"
 	@echo "                                        Example: make test-web CHROMEDRIVER=/path/to/chromedriver"
 	@echo "    make rust-clippy                  - Lint Rust code with clippy (warnings = errors)"
 	@echo "    make rust-clippy-web              - The same lint over the wasm32 half of the crate"
@@ -147,7 +147,7 @@ help:
 	@echo ""
 	@echo "  DART QUALITY"
 	@echo "    make test                         - Run tests"
-	@echo "                                        Example: make test ARGS=\"test/example_test.dart\""
+	@echo "                                        Example: make test ARGS=\"test/openmls_test.dart\""
 	@echo "    make coverage                     - Run tests with coverage report"
 	@echo "    make analyze                      - Run static analysis"
 	@echo "                                        Example: make analyze ARGS=\"--fatal-infos\""
@@ -429,8 +429,8 @@ EXAMPLE_FLUTTER ?= flutter
 # there have changed. The hook's results are neither, so after a build with the
 # same arguments Gradle reports the task UP-TO-DATE and nothing below runs: the
 # app keeps the library it was built with, and nothing says which one that was.
-# `make verify-example-library` then failed a run in which every test had passed,
-# a profile run under `flutter drive` repeated after the try before it was killed;
+# Seen in a profile run under `flutter drive`, repeated after the try before it
+# was killed: every test passed, over another library than the run was for;
 # measured on 3.38.4 with two identical `flutter build apk --profile`. With the
 # outputs gone the task runs again, a few seconds' work.
 forget_hook_results = rm -rf .dart_tool/hooks_runner/openmls $(EXAMPLE_DIR)/.dart_tool/hooks_runner/openmls \
@@ -461,11 +461,17 @@ build:
 # not: move ARGS before `build` and `make build-android ARGS="--features x"`
 # dies on `error: unexpected argument '--features' found`. This position
 # accepts both kinds; the other accepts only one.
+#
+# With no target in ARGS it builds ANDROID_ABIS, the three the release ships.
+# They are named because cargo-ndk's own default leaves out x86_64: an x86_64
+# library from another day stayed where it was and got this build's stamp.
+ANDROID_ABIS = arm64-v8a armeabi-v7a x86_64
 build-android:
 	@echo "Building Rust library for Android..."
-	@PLATFORM=$$(dart scripts/get_android_min_sdk.dart) && \
-		cd rust && cargo ndk --platform $$PLATFORM build --release $(ARGS)
-	@$(call stamp_build,aarch64-linux-android/release armv7-linux-androideabi/release i686-linux-android/release x86_64-linux-android/release,rust)
+	@TARGETS="$(if $(filter --target --target=% -t%,$(ARGS))$(CARGO_NDK_TARGET),,$(foreach a,$(ANDROID_ABIS),--target $(a)))"; \
+		PLATFORM=$$(dart scripts/get_android_min_sdk.dart) && \
+		cd rust && cargo ndk --platform $$PLATFORM $$TARGETS build --release $(ARGS)
+	@$(call stamp_build,aarch64-linux-android/release armv7-linux-androideabi/release x86_64-linux-android/release,rust)
 	@$(forget_hook_results)
 	@echo ""
 	@echo "Build complete! Library at: rust/target/<arch>/release/"
@@ -622,30 +628,31 @@ test-example-wasm: build-web
 # the slow one, and then SIGKILLs the driver with every other test already
 # green, so it reads as a hang in an unrelated test.
 #
-# Unlike CHROMEDRIVER below, this variable IS honoured from the environment, so
-# `?=` lets a caller override it.
+# `?=` lets a caller override it from the environment.
 WASM_BINDGEN_TEST_TIMEOUT ?= 120
 export WASM_BINDGEN_TEST_TIMEOUT
 
-# Run the crate's #[wasm_bindgen_test] tests in a real headless browser.
+# Run the crate's #[wasm_bindgen_test] tests in a real headless browser: Chrome,
+# or the one WEB_BROWSER names, firefox or (on a Mac) safari.
 #
-# THE ONLY TARGET HERE THAT EXECUTES WEB CODE. `make test` is the Dart VM and
-# `make build-web` builds without running, so without this every
-# `cfg(target_arch = "wasm32")` branch in the crate is reachable by no check at
-# all. Those branches are precisely the ones nothing else can cover: a wasm32
-# body is a *different implementation* of the same function rather than the
-# same code running on another host, so a green native suite says nothing about
-# it. `current_time()` in rust/src/utils.rs is the scaffold's example — native
-# reads the system clock, wasm32 calls into JavaScript.
+# NOTHING ELSE RUNS THEM. `make test` is the Dart VM and `make build-web`
+# builds without running. `make test-example-web` runs the module, called from
+# Dart, so it reaches a `cfg(target_arch = "wasm32")` branch only where a
+# bridged function goes through one. A wasm32 body is a *different
+# implementation* of the same function rather than the same code running on
+# another host, so a green native suite says nothing about it. `current_time()`
+# in rust/src/utils.rs is the scaffold's example — native reads the system
+# clock, wasm32 calls into JavaScript.
 #
-# ⚠ Pass a chromedriver. wasm-pack looks for one on $$PATH, honours
-# `--chromedriver`, and otherwise DOWNLOADS THE LATEST — an unpinned network
-# fetch on every run. That, and not a version mismatch, is the reason to pin:
-# a mismatched driver is not known to fail loudly, so a green run is no
-# evidence the driver matched the browser. The CHROMEDRIVER *environment*
-# variable is NOT honoured — wasm-pack overwrites it with its own — which is
-# why this is a make variable that becomes the flag:
+# ⚠ Pass the browser's driver. wasm-pack looks for one on $$PATH and otherwise
+# DOWNLOADS THE LATEST — an unpinned network fetch on every run. That, and not a
+# version mismatch, is the reason to pin: a mismatched driver is not known to fail
+# loudly, so a green run is no evidence the driver matched the browser.
 #   make test-web CHROMEDRIVER=/path/to/chromedriver
+#   make test-web WEB_BROWSER=firefox GECKODRIVER=/path/to/geckodriver
+# Safari's comes with macOS and has to be allowed once, with
+# `sudo safaridriver --enable`:
+#   make test-web WEB_BROWSER=safari
 #
 # ⚠ And that pins the DRIVER, not the BROWSER. With no `webdriver.json` and no
 # WASM_BINDGEN_TEST_WEBDRIVER_JSON, the runner sends empty capabilities and
@@ -661,13 +668,48 @@ export WASM_BINDGEN_TEST_TIMEOUT
 #   make test-web ARGS="-- --nocapture"
 # Debug wasm is far slower than a native debug build; ARGS="--release" is the
 # lever when the suite gets slow.
+#
+# The variables are taken out of the recipe's environment because the test runner
+# does not know what wasm-pack was asked for. It takes the first it finds of
+# GECKODRIVER, SAFARIDRIVER, CHROMEDRIVER and MSEDGEDRIVER, and before them of the
+# same names with _REMOTE, while wasm-pack only adds the one it was asked for: with
+# a GECKODRIVER in the environment, or given to this target, the tests for Chrome
+# ran in Firefox and passed.
+WEB_BROWSER ?= chrome
+web_driver_chrome = $(if $(CHROMEDRIVER),--chromedriver "$(CHROMEDRIVER)")
+web_driver_firefox = $(if $(GECKODRIVER),--geckodriver "$(GECKODRIVER)")
+web_driver_variables = GECKODRIVER SAFARIDRIVER CHROMEDRIVER MSEDGEDRIVER
+
 test-web:
-	cd rust && wasm-pack test --headless --chrome \
-		$(if $(CHROMEDRIVER),--chromedriver "$(CHROMEDRIVER)",) --lib $(ARGS)
+	@case "$(WEB_BROWSER)" in chrome|firefox|safari) ;; \
+		*) echo "WEB_BROWSER is chrome, firefox or safari, not '$(WEB_BROWSER)'"; exit 1 ;; esac
+	cd rust && unset $(web_driver_variables) $(web_driver_variables:=_REMOTE) && \
+		wasm-pack test --headless --$(WEB_BROWSER) $(web_driver_$(WEB_BROWSER)) --lib $(ARGS)
 
 # =============================================================================
 # The example app: the package inside a real Flutter app
 # =============================================================================
+
+# Xcode 27 builds nothing below iOS 15 or macOS 12. The app's own target is in its
+# Xcode project, but CocoaPods builds Flutter's part for what Flutter's podspec
+# says, 13.0 and 10.15 on 3.38, and then the app does not build whatever its
+# project names. Flutter hands a FLUTTER_XCODE_… variable to xcodebuild as a
+# setting of every target, so all of them get the app's, or the lowest that Xcode
+# takes where the app names an older one, as `flutter create` of 3.38 writes it.
+#
+# ⚠ No $(shell …) inside an exported variable: make 4.4 then looks the variable up
+# in its own environment, reading past the end of every string there that is shorter
+# than the name, and on Linux the last of them ends where the process's memory does.
+# So the values are read once, as make starts, and only where there is an Xcode.
+ifneq ($(wildcard /usr/bin/xcrun),)
+example_apple_target = $(shell cat $(EXAMPLE_DIR)/$(2)/Runner.xcodeproj/project.pbxproj 2>/dev/null | \
+	awk -v m=$(3) '/$(1)_DEPLOYMENT_TARGET = / { sub(/;/, "", $$3); if ($$3 + 0 > m + 0) m = $$3 } END { print m }')
+example_ios_target := $(call example_apple_target,IPHONEOS,ios,15.0)
+example_macos_target := $(call example_apple_target,MACOSX,macos,12.0)
+xcode_example_targets = test-example test-example-ci drive-example build-example coverage-example package-example-ios package-example-macos
+$(xcode_example_targets): export FLUTTER_XCODE_IPHONEOS_DEPLOYMENT_TARGET = $(example_ios_target)
+$(xcode_example_targets): export FLUTTER_XCODE_MACOSX_DEPLOYMENT_TARGET = $(example_macos_target)
+endif
 
 # Run example/integration_test/ on a device. `make test` runs the library on the
 # Dart VM; this runs it inside an app, so it goes through what a consumer's build
@@ -824,8 +866,10 @@ create-consumer:
 # read from the copy inside the APK (not the APK's own zip alignment). Apple: each
 # build with its architectures, and the platform read from the library's header,
 # since a device and a simulator library share an architecture.
-check_apple_library = library=$(1); \
-	lipo "$$library" -verify_arch $(2) || { echo "$$library lacks one of: $(2)"; lipo -archs "$$library"; exit 1; }; \
+# Xcode 27's lipo takes one architecture after -verify_arch, not several.
+check_apple_library = library=$(1); missing=; \
+	for arch in $(2); do lipo "$$library" -verify_arch $$arch || missing=1; done; \
+	[ -z "$$missing" ] || { echo "$$library lacks one of: $(2)"; lipo -archs "$$library"; exit 1; }; \
 	platforms=$$(vtool -show-build "$$library" | awk '/platform/ {print $$2}' | sort -u); \
 	if [ "$$platforms" != "$(3)" ]; then echo "$$library is for $$platforms, not $(3)"; exit 1; fi; \
 	echo "$$library: $(2), $(3)"
@@ -1059,8 +1103,8 @@ check-new-openmls-version:
 	@$(FVM) dart scripts/check_new_upstream_version.dart $(ARGS)
 
 # openmls/openmls's published security advisories, held against the crates
-# rust/Cargo.lock resolves: neither rust-audit (RustSec) nor Dependabot
-# (GitHub's global database) is guaranteed to see them. Run daily by
+# rust/Cargo.lock resolves: neither rust-audit (RustSec) nor Dependabot's alerts
+# (GitHub's global database) are guaranteed to see them. Run daily by
 # check-openmls-updates.yml. Exits 1 when one covers a locked
 # version, 2 when they could not be fetched — which make reports as 2 either way.
 check-upstream-advisories:

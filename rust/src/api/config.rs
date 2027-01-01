@@ -2,10 +2,7 @@
 
 use openmls::prelude::*;
 
-use super::types::{
-    capabilities_to_native, ciphersuite_to_native, wire_format_to_native, MlsCiphersuite,
-    MlsWireFormatPolicy,
-};
+use super::types::{ciphersuite_to_native, wire_format_to_native, MlsCiphersuite, MlsWireFormatPolicy};
 
 /// Group configuration parameters.
 ///
@@ -29,7 +26,10 @@ pub struct MlsGroupConfig {
     pub padding_size: u32,
     pub sender_ratchet_max_out_of_order: u32,
     pub sender_ratchet_max_forward_distance: u32,
-    /// How many past resumption PSKs to keep (0 = none).
+    /// How many past resumption PSKs a group joined from a Welcome keeps
+    /// (0 = none). `setConfiguration` does not change it. A group this client
+    /// creates, or joins by external commit, keeps up to 32, whatever is given
+    /// here: OpenMLS sets that itself.
     pub number_of_resumption_psks: u32,
 }
 
@@ -54,7 +54,6 @@ impl MlsGroupConfig {
         let wf = wire_format_to_native(&self.wire_format_policy);
         Ok(MlsGroupCreateConfig::builder()
             .ciphersuite(cs)
-            .capabilities(capabilities_to_native(None)?)
             .wire_format_policy(wf)
             .use_ratchet_tree_extension(self.use_ratchet_tree_extension)
             .max_past_epochs(self.max_past_epochs as usize)

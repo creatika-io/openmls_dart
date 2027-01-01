@@ -168,7 +168,6 @@ void main() {
       await bob.joinGroupFromWelcome(
         config: defaultConfig(),
         welcomeBytes: addResult.welcome,
-        signerBytes: bobId.signerBytes,
       );
       final fromGroup = await bob.exportSecret(
         groupIdBytes: groupResult.groupId,
@@ -231,7 +230,6 @@ void main() {
       final joined = await bob.joinGroupFromWelcome(
         config: defaultConfig(),
         welcomeBytes: addResult.welcome,
-        signerBytes: bobId.signerBytes,
       );
       expect(joined.groupId, equals(groupResult.groupId));
       expect(
@@ -294,7 +292,6 @@ void main() {
       final joinResult = await bob.joinGroupFromWelcomeWithOptions(
         config: defaultConfig(),
         welcomeBytes: addResult.welcome,
-        signerBytes: bobId.signerBytes,
         skipLifetimeValidation: true,
       );
       expect(joinResult.groupId, equals(groupIdBytes));
@@ -419,7 +416,6 @@ void main() {
           await bob.joinGroupFromWelcome(
             config: defaultConfig(),
             welcomeBytes: addResult.welcome,
-            signerBytes: bobId.signerBytes,
           );
           final removeResult = await alice.removeMembers(
             groupIdBytes: groupIdBytes,
@@ -537,7 +533,6 @@ void main() {
       final joinResult = await bob.joinGroupFromWelcome(
         config: xwingConfig(),
         welcomeBytes: addResult.welcome,
-        signerBytes: bobXId.signerBytes,
       );
       expect(joinResult.groupId, equals(groupIdBytes));
 
@@ -684,7 +679,6 @@ void main() {
       await bob.joinGroupFromWelcome(
         config: xwingConfig(),
         welcomeBytes: addResult.welcome,
-        signerBytes: bobXId.signerBytes,
       );
 
       // Close and reopen Alice's engine from the same encrypted DB file.
@@ -759,6 +753,26 @@ void main() {
       }
     });
 
+    // The code points README.md lists. They are what `MlsCapabilities` takes
+    // and what peers read, and the post-quantum ones follow a draft: openmls
+    // 0.10.0 moved eight of them with no change on this side.
+    const codePoints = {
+      MlsCiphersuite.mls128DhkemX25519Aes128GcmSha256Ed25519: 0x0001,
+      MlsCiphersuite.mls128DhkemP256Aes128GcmSha256P256: 0x0002,
+      MlsCiphersuite.mls128DhkemX25519Chacha20Poly1305Sha256Ed25519: 0x0003,
+      MlsCiphersuite.mls256DhkemP384Aes256GcmSha384P384: 0x0007,
+      MlsCiphersuite.mls256XwingChacha20Poly1305Sha256Ed25519: 0x004D,
+      MlsCiphersuite.mls128Mlkem768X25519Aes128GcmSha256Ed25519: 0x0010,
+      MlsCiphersuite.mls128Mlkem768X25519Aes256GcmSha384Ed25519: 0x0011,
+      MlsCiphersuite.mls128Mlkem768X25519Chacha20Poly1305Sha384Mldsa44: 0x0020,
+      MlsCiphersuite.mls128Mlkem768Aes256GcmSha384Ed25519: 0x0015,
+      MlsCiphersuite.mls128Mlkem768Aes256GcmSha384P256: 0x0016,
+      MlsCiphersuite.mls192Mlkem768Aes256GcmSha384Mldsa65: 0x0021,
+      MlsCiphersuite.mls192Mlkem1024Aes256GcmSha384P384: 0x0017,
+      MlsCiphersuite.mls256Mlkem1024Aes256GcmSha384Mldsa87: 0x0022,
+      MlsCiphersuite.mls256Mlkem1024Aes256GcmSha512Mldsa87: 0x0906,
+    };
+
     for (final suite in MlsCiphersuite.values) {
       test('$suite: create, add, welcome join, messaging', () async {
         if (skipUnlessSupported(suite)) return;
@@ -807,12 +821,20 @@ void main() {
         await bob.joinGroupFromWelcome(
           config: config,
           welcomeBytes: addResult.welcome,
-          signerBytes: bobCs.signerBytes,
         );
         expect(
           await bob.groupMembers(groupIdBytes: groupIdBytes),
           hasLength(2),
         );
+
+        // Neither side asked for more, so each leaf advertises the one suite it
+        // is for.
+        for (final engine in [alice, bob]) {
+          final leaf = await engine.groupOwnLeafNode(
+            groupIdBytes: groupIdBytes,
+          );
+          expect(leaf.capabilities.ciphersuites, [codePoints[suite]]);
+        }
 
         // Application message both ways: the ratchet actually runs.
         final plaintext = Uint8List.fromList(utf8.encode('hello bob'));
