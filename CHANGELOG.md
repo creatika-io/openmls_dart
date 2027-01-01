@@ -10,9 +10,8 @@
   no earlier release can open it after that. A 0x0001 group goes on with
   members on crate 3.3.0 and on this build, and databases on the other
   platforms open as they are. FRB stays at 2.14.0-beta.2, default ciphersuite
-  0x0001, SQLCipher on CommonCrypto on Apple, and package 3.2.1 and native
-  crate 3.3.0 remain unchanged. See the upstream 5.1.0 and 5.0.0 entries below
-  for details.
+  0x0001, SQLCipher on CommonCrypto on Apple, and package 3.2.1 remain
+  unchanged. See the upstream 5.1.0 and 5.0.0 entries below for details.
 - **Upstream v5.0.0's new API requires `full-api`** — `storeExternalPsk`,
   `deleteExternalPsk`, `keyPackageRef`, `decodeGroupContextExtensions`,
   `requiredCapabilitiesExtension` and `externalSendersExtension`. The default
@@ -39,12 +38,9 @@
 - **The committed web module is the fork's own** — upstream's committed
   module (crate 3.1.0, the whole API, FRB 2.13) is not this fork's build and
   does not fit its bindings, so it is left out. `wasm/` holds the module of
-  crate 3.3.0, which `make fetch-web` installed from the
+  crate 4.0.0, which `make fetch-web` installed from the
   `creatika-io/openmls_dart` release with its checksum and build attestation
-  verified, recorded in `web_module.json`. ⚠ It was built before the merge of
-  v5.1.0 and does not fit the bindings here, and neither do the native
-  libraries of 3.3.0: no app can use this state before the next crate release,
-  and nothing at init says so.
+  verified, recorded in `web_module.json`.
 - **`processMessage` reports `messageEpoch` and `senderCredential` by
   default** — the two new fields of `ProcessedMessageResult` are in the
   default bindings, which the creatika app uses to tell who sent a message.
