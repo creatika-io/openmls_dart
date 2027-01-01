@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openmls/openmls.dart';
 
 import 'capabilities/key_wrap.dart';
+import 'capabilities/signing.dart';
 import 'support/harness.dart';
 
 class Member {
@@ -60,28 +61,9 @@ void main() => declareCapabilities(
       );
     }
     keyWrapCapabilities();
-    capability('an ML-DSA-44 signature verifies', _mldsa44SignatureVerifies);
+    signingCapabilities();
   },
 );
-
-Future<void> _mldsa44SignatureVerifies() async {
-  final keys = MlsSignatureKeyPair.generate(
-    ciphersuite:
-        MlsCiphersuite.mls128Mlkem768X25519Chacha20Poly1305Sha384Mldsa44,
-  );
-  final message = utf8.encode('signed outside the group');
-  final signature = mldsa44Sign(
-    privateKey: keys.privateKey(),
-    message: message,
-  );
-  bool verifies(List<int> message) => mldsa44Verify(
-    publicKey: keys.publicKey(),
-    message: message,
-    signature: signature,
-  );
-  expect(verifies(message), isTrue);
-  expect(verifies(utf8.encode('another message')), isFalse);
-}
 
 Future<void> _externalJoinerAgreesOnTheEpochSecret(
   MlsCiphersuite ciphersuite,

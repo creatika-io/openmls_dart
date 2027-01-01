@@ -5,7 +5,7 @@
 
 use openmls::prelude::*;
 use openmls_basic_credential::SignatureKeyPair;
-use openmls_traits::{crypto::OpenMlsCrypto, signatures::Signer, types::CryptoError};
+use openmls_traits::{crypto::OpenMlsCrypto, signatures::Signer};
 use zeroize::Zeroize;
 
 use super::types::{
@@ -146,8 +146,6 @@ pub fn serialize_signer(
 }
 
 const MLDSA44_PRIVATE_KEY_LENGTH: usize = 32;
-const MLDSA44_PUBLIC_KEY_LENGTH: usize = 1312;
-const MLDSA44_SIGNATURE_LENGTH: usize = 2420;
 
 /// Signs `message` with ML-DSA-44 (FIPS 204) and returns the signature, 2,420
 /// bytes.
@@ -170,26 +168,13 @@ pub fn mldsa44_sign(private_key: Vec<u8>, message: Vec<u8>) -> Result<Vec<u8>, S
 /// Whether `signature` is the ML-DSA-44 signature of `message` by the key
 /// behind `publicKey`, as `mldsa44Sign` makes it.
 ///
-/// Fails when the public key is not 1,312 bytes long or the signature not
-/// 2,420. Any other signature that does not fit is `false`.
+/// Everything else is `false`, a public key or a signature of the wrong length
+/// included, so both can come from a party you do not trust.
 #[flutter_rust_bridge::frb(sync)]
-pub fn mldsa44_verify(
-    public_key: Vec<u8>,
-    message: Vec<u8>,
-    signature: Vec<u8>,
-) -> Result<bool, String> {
-    require_length("Public key", &public_key, MLDSA44_PUBLIC_KEY_LENGTH)?;
-    require_length("Signature", &signature, MLDSA44_SIGNATURE_LENGTH)?;
-    match crate::CryptoBackend::new().verify_signature(
-        SignatureScheme::MLDSA44,
-        &message,
-        &public_key,
-        &signature,
-    ) {
-        Ok(()) => Ok(true),
-        Err(CryptoError::InvalidSignature) => Ok(false),
-        Err(e) => Err(format!("Failed to verify signature: {}", e)),
-    }
+pub fn mldsa44_verify(public_key: Vec<u8>, message: Vec<u8>, signature: Vec<u8>) -> bool {
+    crate::CryptoBackend::new()
+        .verify_signature(SignatureScheme::MLDSA44, &message, &public_key, &signature)
+        .is_ok()
 }
 
 /// Where the parser stopped, and nothing of what it read. `serde_json` quotes a
@@ -273,7 +258,7 @@ mod mldsa44_tests {
     #[test]
     fn a_signature_is_the_one_go_makes() {
         assert_eq!(mldsa44_sign(private_key(), message()), Ok(signature()));
-        assert_eq!(mldsa44_verify(public_key(), message(), signature()), Ok(true));
+        assert!(mldsa44_verify(public_key(), message(), signature()));
     }
 
     #[test]
@@ -284,41 +269,45 @@ mod mldsa44_tests {
         .expect("key pair");
         let signature = mldsa44_sign(keys.private_key(), message()).expect("signs");
         assert_eq!(signature.len(), 2420);
-        assert_eq!(mldsa44_verify(keys.public_key(), message(), signature.clone()), Ok(true));
-        assert_eq!(mldsa44_verify(public_key(), message(), signature), Ok(false), "another key");
+        assert!(mldsa44_verify(keys.public_key(), message(), signature.clone()));
+        assert!(!mldsa44_verify(public_key(), message(), signature), "another key");
     }
 
     #[test]
     fn a_signature_that_does_not_fit_is_false() {
-        assert_eq!(mldsa44_verify(public_key(), b"another".to_vec(), signature()), Ok(false));
-        assert_eq!(mldsa44_verify(tampered(public_key(), 1311), message(), signature()), Ok(false));
+        assert!(!mldsa44_verify(public_key(), b"another".to_vec(), signature()));
+        assert!(!mldsa44_verify(tampered(public_key(), 1311), message(), signature()));
         for index in [0, 31, 32, 2335, 2336, 2419] {
             let changed = tampered(signature(), index);
-            assert_eq!(mldsa44_verify(public_key(), message(), changed), Ok(false), "{index}");
+            assert!(!mldsa44_verify(public_key(), message(), changed), "{index}");
         }
         for filler in [0x00, 0xff] {
-            assert_eq!(mldsa44_verify(public_key(), message(), vec![filler; 2420]), Ok(false));
+            assert!(!mldsa44_verify(public_key(), message(), vec![filler; 2420]), "{filler}");
         }
     }
 
     #[test]
-    fn every_input_of_another_length_is_refused() {
+    fn a_public_key_or_signature_of_another_length_is_false() {
+        let (public_key, signature) = (public_key(), signature());
+        for length in [0, 32, 1311] {
+            let short = public_key[..length].to_vec();
+            assert!(!mldsa44_verify(short, message(), signature.clone()), "{length}");
+        }
+        for length in [0, 64, 2419] {
+            let short = signature[..length].to_vec();
+            assert!(!mldsa44_verify(public_key.clone(), message(), short), "{length}");
+        }
+        let longer = |bytes: &[u8]| [bytes, &[0]].concat();
+        assert!(!mldsa44_verify(longer(&public_key), message(), signature.clone()));
+        assert!(!mldsa44_verify(public_key.clone(), message(), longer(&signature)));
+    }
+
+    #[test]
+    fn a_private_key_of_another_length_is_refused() {
         for length in [0, 31, 33, 64] {
             assert_eq!(
                 mldsa44_sign(vec![1; length], message()),
                 Err(format!("Private key must be 32 bytes, got {length}"))
-            );
-        }
-        for length in [0, 32, 1311, 1313] {
-            assert_eq!(
-                mldsa44_verify(vec![1; length], message(), signature()),
-                Err(format!("Public key must be 1312 bytes, got {length}"))
-            );
-        }
-        for length in [0, 64, 2419, 2421] {
-            assert_eq!(
-                mldsa44_verify(public_key(), message(), vec![1; length]),
-                Err(format!("Signature must be 2420 bytes, got {length}"))
             );
         }
     }

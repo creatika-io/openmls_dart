@@ -258,13 +258,13 @@ Five synchronous calls outside MLS, in every build and on every platform:
 | `wrapKey(recipientPublicKey:, purpose:, key:)` | Wraps a 32-byte key for that public key and one purpose: 1,168 bytes |
 | `unwrapKey(seed:, purpose:, wrappedKey:)` | Opens the wrap, or throws |
 | `mldsa44Sign(privateKey:, message:)` | Signs with the key pair of an ML-DSA-44 suite: 2,420 bytes |
-| `mldsa44Verify(publicKey:, message:, signature:)` | Whether the signature fits; throws on a wrong length |
+| `mldsa44Verify(publicKey:, message:, signature:)` | Whether it is a signature of the message by that key; `false` for anything else |
 
 The wrap is HPKE (RFC 9180) in base mode with `MLKEM768-X25519` (0x647a),
 HKDF-SHA384 and AES-256-GCM, the purpose as `info`. The signature is pure ML-DSA
 (FIPS 204) with an empty context. Both match Go's `crypto/hpke` and
-`crypto/mldsa`: `test/fixtures/go_interop/` has the vectors and the Go program that
-writes and checks them.
+`crypto/mldsa`: `test/fixtures/go_interop/` has vectors Go made, and `make go-interop`
+has Go open a wrap this library has just made.
 
 ### The full API
 

@@ -448,6 +448,20 @@ jobs:
         run: make rust-test ARGS="--features full-api"
         shell: bash
 
+      - name: Setup Go
+        if: matrix.name == 'Linux x86_64'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: test/fixtures/go_interop/go.mod
+          cache: false
+
+      # Go's standard library opens a wrap this library has just made. Before
+      # the full-API step, which builds another library in its place.
+      - name: Key wrap and ML-DSA against Go
+        if: matrix.name == 'Linux x86_64'
+        run: make go-interop
+        shell: bash
+
       # The one Rust test whose answer depends on the platform: SQLCipher runs
       # on CommonCrypto on Apple and on OpenSSL everywhere else.
       - name: SQLCipher crypto provider (macOS)

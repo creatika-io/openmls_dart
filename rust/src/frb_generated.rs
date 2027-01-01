@@ -1021,9 +1021,12 @@ fn wire__crate__api__keys__mldsa44_verify_impl(
             let api_public_key = public_key.cst_decode();
             let api_message = message.cst_decode();
             let api_signature = signature.cst_decode();
-            transform_result_dco::<_, _, String>((move || {
-                let output_ok =
-                    crate::api::keys::mldsa44_verify(api_public_key, api_message, api_signature)?;
+            transform_result_dco::<_, _, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::keys::mldsa44_verify(
+                    api_public_key,
+                    api_message,
+                    api_signature,
+                ))?;
                 std::result::Result::Ok(output_ok)
             })())
         },

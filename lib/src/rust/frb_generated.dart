@@ -1193,7 +1193,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         },
         codec: DcoCodec(
           decodeSuccessData: dco_decode_bool,
-          decodeErrorData: dco_decode_String,
+          decodeErrorData: null,
         ),
         constMeta: kCrateApiKeysMldsa44VerifyConstMeta,
         argValues: [publicKey, message, signature],

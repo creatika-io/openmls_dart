@@ -1,13 +1,11 @@
 // Writes and checks vectors.json, which the Rust and Dart tests read, with Go's
 // standard library alone. From this directory:
 //
-//	go run . write   writes what Go makes, and keeps wrappedByOpenmls
-//	go run . check   checks every value, wrappedByOpenmls included
+//	go run . write                 writes vectors.json anew
+//	go run . check <file>          checks it, and the wrap in <file>, in hex
 //
-// wrappedByOpenmls is a wrap this package made for the same seed, purpose and
-// key, which is how Go gets to open one. To make another:
-//
-//	make rust-test ARGS="print_a_wrap_for_go -- --ignored --nocapture"
+// `make go-interop` runs the check on a wrap this package has just made for the
+// seed, purpose and key of vectors.json, which is how Go gets to open one.
 package main
 
 import (
@@ -36,12 +34,11 @@ func (value *hexBytes) UnmarshalText(text []byte) error {
 }
 
 type keyWrapVector struct {
-	Seed             hexBytes `json:"seed"`
-	PublicKey        hexBytes `json:"publicKey"`
-	Purpose          string   `json:"purpose"`
-	Key              hexBytes `json:"key"`
-	WrappedByGo      hexBytes `json:"wrappedByGo"`
-	WrappedByOpenmls hexBytes `json:"wrappedByOpenmls"`
+	Seed        hexBytes `json:"seed"`
+	PublicKey   hexBytes `json:"publicKey"`
+	Purpose     string   `json:"purpose"`
+	Key         hexBytes `json:"key"`
+	WrappedByGo hexBytes `json:"wrappedByGo"`
 }
 
 type mldsa44Vector struct {
@@ -65,16 +62,10 @@ func countingBytes(first byte) hexBytes {
 }
 
 func write() error {
-	kept, err := read()
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-
 	wrap := keyWrapVector{
-		Seed:             countingBytes(0x00),
-		Purpose:          "creatika/v4/file-key",
-		Key:              countingBytes(0xa0),
-		WrappedByOpenmls: kept.KeyWrap.WrappedByOpenmls,
+		Seed:    countingBytes(0x00),
+		Purpose: "creatika/v4/file-key",
+		Key:     countingBytes(0xa0),
 	}
 	recipient, err := hpke.MLKEM768X25519().DeriveKeyPair(wrap.Seed)
 	if err != nil {
@@ -104,24 +95,27 @@ func write() error {
 	return os.WriteFile(vectorsPath, append(encoded, '\n'), 0o644)
 }
 
-func read() (vectors, error) {
-	var stored vectors
+func check(wrapPath string) error {
 	encoded, err := os.ReadFile(vectorsPath)
-	if err != nil {
-		return stored, err
-	}
-	return stored, json.Unmarshal(encoded, &stored)
-}
-
-func check() error {
-	stored, err := read()
 	if err != nil {
 		return err
 	}
-	return errors.Join(checkKeyWrap(stored.KeyWrap), checkMldsa44(stored.Mldsa44))
+	var stored vectors
+	if err := json.Unmarshal(encoded, &stored); err != nil {
+		return err
+	}
+	wrapInHex, err := os.ReadFile(wrapPath)
+	if err != nil {
+		return err
+	}
+	var wrappedByOpenmls hexBytes
+	if err := wrappedByOpenmls.UnmarshalText(wrapInHex); err != nil {
+		return err
+	}
+	return errors.Join(checkKeyWrap(stored.KeyWrap, wrappedByOpenmls), checkMldsa44(stored.Mldsa44))
 }
 
-func checkKeyWrap(vector keyWrapVector) error {
+func checkKeyWrap(vector keyWrapVector, wrappedByOpenmls hexBytes) error {
 	recipient, err := hpke.MLKEM768X25519().DeriveKeyPair(vector.Seed)
 	if err != nil {
 		return err
@@ -129,7 +123,7 @@ func checkKeyWrap(vector keyWrapVector) error {
 	if !bytes.Equal(recipient.PublicKey().Bytes(), vector.PublicKey) {
 		return errors.New("DeriveKeyPair(seed) gives another public key")
 	}
-	for maker, wrapped := range map[string]hexBytes{"Go": vector.WrappedByGo, "openmls": vector.WrappedByOpenmls} {
+	for maker, wrapped := range map[string]hexBytes{"Go": vector.WrappedByGo, "openmls": wrappedByOpenmls} {
 		if len(wrapped) != 1168 {
 			return fmt.Errorf("the wrap of %s has %d bytes", maker, len(wrapped))
 		}
@@ -168,16 +162,16 @@ func checkMldsa44(vector mldsa44Vector) error {
 }
 
 func main() {
-	commands := map[string]func() error{"write": write, "check": check}
-	var command func() error
-	if len(os.Args) == 2 {
-		command = commands[os.Args[1]]
+	var err error
+	switch arguments := os.Args[1:]; {
+	case len(arguments) == 1 && arguments[0] == "write":
+		err = write()
+	case len(arguments) == 2 && arguments[0] == "check":
+		err = check(arguments[1])
+	default:
+		err = errors.New("usage: go run . write | check <file>")
 	}
-	if command == nil {
-		fmt.Fprintln(os.Stderr, "usage: go run . write|check")
-		os.Exit(2)
-	}
-	if err := command(); err != nil {
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

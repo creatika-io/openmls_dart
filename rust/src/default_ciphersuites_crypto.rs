@@ -254,8 +254,14 @@ mod tests {
             .collect()
     }
 
-    fn is_used<T: PartialEq>(algorithm: T, of: impl Fn(Ciphersuite) -> T) -> bool {
-        EXECUTED_CIPHERSUITES.into_iter().any(|suite| of(suite) == algorithm)
+    /// `algorithm` itself when one of the two suites uses it.
+    fn expected<T: PartialEq>(
+        algorithm: T,
+        of: impl Fn(Ciphersuite) -> T,
+        unsupported: CryptoError,
+    ) -> Result<T, CryptoError> {
+        let is_used = EXECUTED_CIPHERSUITES.into_iter().any(|suite| of(suite) == algorithm);
+        is_used.then_some(algorithm).ok_or(unsupported)
     }
 
     #[test]
@@ -280,12 +286,14 @@ mod tests {
     #[test]
     fn exactly_the_algorithms_of_the_two_suites_are_accepted() {
         for hash in [HashType::Sha2_256, HashType::Sha2_384, HashType::Sha2_512] {
-            let accepted = executed_hash(hash) == Ok(hash);
-            assert_eq!(accepted, is_used(hash, |suite| suite.hash_algorithm()), "{hash:?}");
+            let unsupported = CryptoError::UnsupportedHashAlgorithm;
+            let expected = expected(hash, |suite| suite.hash_algorithm(), unsupported);
+            assert_eq!(executed_hash(hash), expected, "{hash:?}");
         }
         for aead in [AeadType::Aes128Gcm, AeadType::Aes256Gcm, AeadType::ChaCha20Poly1305] {
-            let accepted = executed_aead(aead) == Ok(aead);
-            assert_eq!(accepted, is_used(aead, |suite| suite.aead_algorithm()), "{aead:?}");
+            let unsupported = CryptoError::UnsupportedAeadAlgorithm;
+            let expected = expected(aead, |suite| suite.aead_algorithm(), unsupported);
+            assert_eq!(executed_aead(aead), expected, "{aead:?}");
         }
         for scheme in [
             SignatureScheme::ECDSA_SECP256R1_SHA256,
@@ -295,8 +303,9 @@ mod tests {
             SignatureScheme::MLDSA65,
             SignatureScheme::MLDSA87,
         ] {
-            let accepted = executed_signature_scheme(scheme) == Ok(scheme);
-            assert_eq!(accepted, is_used(scheme, |suite| suite.signature_algorithm()), "{scheme:?}");
+            let unsupported = CryptoError::UnsupportedSignatureScheme;
+            let expected = expected(scheme, |suite| suite.signature_algorithm(), unsupported);
+            assert_eq!(executed_signature_scheme(scheme), expected, "{scheme:?}");
         }
     }
 
@@ -321,6 +330,34 @@ mod tests {
                 Err(CryptoError::UnsupportedCiphersuite),
                 "{other:?}"
             );
+        }
+    }
+
+    /// Every code point is tried, so that a suite a later openmls adds cannot
+    /// slip through.
+    #[test]
+    fn capabilities_may_list_the_two_suites_alone() {
+        use crate::api::types::{capabilities_to_native, LeafUses, MlsCapabilities};
+        use openmls::prelude::CredentialType;
+
+        for code_point in 0..=u16::MAX {
+            let converted = capabilities_to_native(
+                &MlsCapabilities {
+                    versions: vec![],
+                    ciphersuites: vec![code_point],
+                    extensions: vec![],
+                    proposals: vec![],
+                    credentials: vec![],
+                },
+                &LeafUses {
+                    ciphersuite: EXECUTED_CIPHERSUITES[0],
+                    credential: CredentialType::Basic,
+                    extensions: vec![],
+                    last_resort: false,
+                },
+            );
+            let is_executed = [0x0001, 0x0020].contains(&code_point);
+            assert_eq!(converted.is_ok(), is_executed, "{code_point:#06x}: {converted:?}");
         }
     }
 

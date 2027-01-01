@@ -33,6 +33,7 @@ import 'capabilities/messages.dart';
 import 'capabilities/past_epochs.dart';
 import 'capabilities/proposals.dart';
 import 'capabilities/secure_bytes.dart';
+import 'capabilities/signing.dart';
 import 'capabilities/state.dart';
 import 'capabilities/storage.dart';
 import 'capabilities/web_module.dart';
@@ -46,6 +47,7 @@ void main() => declareCapabilities(
     initCapabilities();
     keyCapabilities();
     keyWrapCapabilities();
+    signingCapabilities();
     credentialCapabilities();
     keyPackageCapabilities();
     groupCapabilities();

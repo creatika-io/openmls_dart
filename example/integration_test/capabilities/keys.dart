@@ -80,37 +80,6 @@ void keyCapabilities() {
       expect(received.senderIndex, 0);
     });
 
-    capability('a member signs a message of the application with its ML-DSA-44 '
-        'key', () async {
-      final alice = await Party.create(
-        'alice',
-        suite: MlsCiphersuite.mls128Mlkem768X25519Chacha20Poly1305Sha384Mldsa44,
-      );
-      final message = bytesOf('signed outside the group');
-      final signature = mldsa44Sign(
-        privateKey: alice.keys.privateKey(),
-        message: message,
-      );
-
-      expect(signature, hasLength(2420));
-      expect(
-        mldsa44Verify(
-          publicKey: alice.publicKey,
-          message: message,
-          signature: signature,
-        ),
-        isTrue,
-      );
-      expect(
-        mldsa44Verify(
-          publicKey: alice.publicKey,
-          message: bytesOf('another message'),
-          signature: signature,
-        ),
-        isFalse,
-      );
-    });
-
     capability('a member signs with the key it was given', () async {
       final alice = await Party.create('alice');
       final group = await alice.createGroup();

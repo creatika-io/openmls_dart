@@ -129,12 +129,13 @@
   A wrap is 1,168 bytes.
 - **`mldsa44Sign` and `mldsa44Verify`** (`rust/src/api/keys.rs`) — sign a message
   of the application with the ML-DSA-44 key a member signs with in MLS, and
-  check one. All five are synchronous, in the default bindings and in every
-  build, and agree with Go's `crypto/hpke` and `crypto/mldsa` on the vectors in
-  `test/fixtures/go_interop/`.
-- **Post-quantum private keys are wiped when they are dropped**
-  (`rust/Cargo.toml`) — the `zeroize` feature of `ml-dsa` and `x-wing`, which
-  OpenMLS's provider leaves off, in every build.
+  check one: anything but a valid signature is `false`, whatever its length. All
+  five are synchronous, in the default bindings and in every build, and agree
+  with Go's `crypto/hpke` and `crypto/mldsa` (`make go-interop`, in CI).
+- **AEAD keys and post-quantum private keys are wiped when they are dropped**
+  (`rust/Cargo.toml`) — the `zeroize` feature of `aes-gcm`, `chacha20poly1305`,
+  `ml-dsa` and `x-wing`, which OpenMLS's provider leaves off, in every build and
+  on every platform.
 
 #### Changed (Breaking)
 

@@ -423,6 +423,7 @@ make fuzz ARGS="mls_message -- -max_total_time=60"  # Run a fuzz target
 ```bash
 make test                                # Run all tests
 make test ARGS="test/openmls_test.dart"  # Run specific test file
+make go-interop                          # Go opens a wrap this tree's library makes (needs Go)
 make coverage                            # Run tests with coverage report
 make analyze                             # Run static analysis
 make analyze ARGS="--fatal-infos"        # Strict analysis

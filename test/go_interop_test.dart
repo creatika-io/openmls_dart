@@ -176,27 +176,22 @@ void main() {
       );
     });
 
-    test('every input of another length is refused', () {
+    test('a public key or signature of another length is false', () {
       final short = Uint8List(31);
       expect(
-        () => mldsa44Sign(privateKey: short, message: message),
+        mldsa44Verify(publicKey: short, message: message, signature: signature),
+        isFalse,
+      );
+      expect(
+        mldsa44Verify(publicKey: publicKey, message: message, signature: short),
+        isFalse,
+      );
+    });
+
+    test('a private key of another length is refused', () {
+      expect(
+        () => mldsa44Sign(privateKey: Uint8List(31), message: message),
         throwsA('Private key must be 32 bytes, got 31'),
-      );
-      expect(
-        () => mldsa44Verify(
-          publicKey: short,
-          message: message,
-          signature: signature,
-        ),
-        throwsA('Public key must be 1312 bytes, got 31'),
-      );
-      expect(
-        () => mldsa44Verify(
-          publicKey: publicKey,
-          message: message,
-          signature: short,
-        ),
-        throwsA('Signature must be 2420 bytes, got 31'),
       );
     });
   });

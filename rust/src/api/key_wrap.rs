@@ -140,11 +140,6 @@ mod tests {
     }
 
     #[test]
-    fn the_wrap_go_checks_opens_here_too() {
-        assert_eq!(unwrap_key(seed(), purpose(), go_bytes("/keyWrap/wrappedByOpenmls")), Ok(key()));
-    }
-
-    #[test]
     fn a_wrap_is_1168_bytes_and_new_every_time() {
         let wrap = || wrap_key(public_key(), purpose(), key()).expect("wraps");
         let (first, second) = (wrap(), wrap());
@@ -187,42 +182,28 @@ mod tests {
     }
 
     #[test]
-    fn every_input_of_another_length_is_refused_without_quoting_it() {
-        let resized = |bytes: Vec<u8>, by: isize| {
-            let mut bytes = bytes;
-            bytes.resize(bytes.len().checked_add_signed(by).expect("a length"), 0xab);
-            bytes
-        };
-        for by in [-1, 1] {
-            for (expected, result) in [
-                ("Seed must be 32 bytes", key_wrap_public_key(resized(seed(), by))),
-                (
-                    "Seed must be 32 bytes",
-                    unwrap_key(resized(seed(), by), purpose(), wrapped_by_go()),
-                ),
-                (
-                    "Wrapped key must be 1168 bytes",
-                    unwrap_key(seed(), purpose(), resized(wrapped_by_go(), by)),
-                ),
-                (
-                    "Recipient public key must be 1216 bytes",
-                    wrap_key(resized(public_key(), by), purpose(), key()),
-                ),
-                ("Key must be 32 bytes", wrap_key(public_key(), purpose(), resized(key(), by))),
-            ] {
-                let error = result.expect_err(expected);
-                let got = error.strip_prefix(expected).expect(&error);
-                assert!(got.starts_with(", got ") && got.len() <= ", got 1234".len(), "{error}");
-            }
+    fn every_input_of_another_length_is_refused() {
+        for length in [0, 31, 33] {
+            let wrong = || vec![1; length];
+            let seed_error = Err(format!("Seed must be 32 bytes, got {length}"));
+            assert_eq!(key_wrap_public_key(wrong()), seed_error);
+            assert_eq!(unwrap_key(wrong(), purpose(), wrapped_by_go()), seed_error);
+            assert_eq!(
+                wrap_key(public_key(), purpose(), wrong()),
+                Err(format!("Key must be 32 bytes, got {length}"))
+            );
         }
-    }
-
-    /// Writes `wrappedByOpenmls` of the vectors: see test/fixtures/go_interop.
-    #[cfg(not(target_arch = "wasm32"))]
-    #[test]
-    #[ignore = "prints a new vector"]
-    fn print_a_wrap_for_go() {
-        let wrapped = wrap_key(public_key(), purpose(), key()).expect("wraps");
-        println!("{}", wrapped.iter().map(|byte| format!("{byte:02x}")).collect::<String>());
+        for length in [0, 32, 1215, 1217] {
+            assert_eq!(
+                wrap_key(vec![1; length], purpose(), key()),
+                Err(format!("Recipient public key must be 1216 bytes, got {length}"))
+            );
+        }
+        for length in [0, 1120, 1167, 1169] {
+            assert_eq!(
+                unwrap_key(seed(), purpose(), vec![1; length]),
+                Err(format!("Wrapped key must be 1168 bytes, got {length}"))
+            );
+        }
     }
 }

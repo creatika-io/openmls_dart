@@ -47,8 +47,8 @@ Uint8List mldsa44Sign({
 /// Whether `signature` is the ML-DSA-44 signature of `message` by the key
 /// behind `publicKey`, as `mldsa44Sign` makes it.
 ///
-/// Fails when the public key is not 1,312 bytes long or the signature not
-/// 2,420. Any other signature that does not fit is `false`.
+/// Everything else is `false`, a public key or a signature of the wrong length
+/// included, so both can come from a party you do not trust.
 bool mldsa44Verify({
   required List<int> publicKey,
   required List<int> message,
