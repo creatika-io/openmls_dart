@@ -8,7 +8,7 @@
 # On Windows CI (Git Bash), use cmd to run fvm.bat from PATH:
 # Example: make build ARGS="--target x86_64-pc-windows-msvc" FVM="cmd //c fvm"
 
-.PHONY: help setup setup-fvm setup-rust-tools setup-frb-codegen setup-android setup-web setup-fuzz codegen regen build build-android build-ios build-web run-example-web test-example-wasm test-web fetch-web check-web verify-web verify-web-staged verify-web-release restore-web test-example test-example-ci test-example-web doctor drive-example build-example coverage-example create-consumer package-example-android package-example-ios package-example-macos verify-example-coverage verify-example-library test go-interop coverage analyze format format-check get clean version get-version check-new-openmls-version check-upstream-advisories check-exists-openmls-frb-release check-template-updates update-template check-targets check-msrv third-party-notices verify-third-party-notices verify-frb-pins verify-pub-limits verify-feature-graph verify-android-alignment verify-release-artifacts verify-library-loads actionlint rust-audit rust-deny rust-check rust-check-ios rust-test rust-clippy rust-clippy-web rust-doc rust-geiger fuzz fuzz-list fuzz-seed doc publish publish-dry-run rust-update update-changelog update-evidence release-frb release setup-repo-protections
+.PHONY: help setup setup-fvm setup-rust-tools setup-frb-codegen setup-android setup-web setup-fuzz codegen regen build build-android build-ios build-web run-example-web test-example-wasm test-web fetch-web check-web verify-web verify-web-staged verify-web-release restore-web test-example test-example-ci test-example-web doctor drive-example build-example coverage-example create-consumer package-example-android package-example-ios package-example-macos verify-example-coverage verify-example-library test go-interop coverage analyze format format-check get clean version get-version check-new-openmls-version check-upstream-advisories check-exists-openmls-frb-release check-template-updates update-template check-targets check-msrv third-party-notices verify-third-party-notices verify-frb-pins verify-pub-limits verify-feature-graph verify-android-alignment verify-release-artifacts verify-library-loads actionlint rust-audit rust-deny rust-check rust-check-ios rust-test rust-clippy rust-clippy-web rust-doc rust-geiger fuzz fuzz-list fuzz-crate fuzz-seed doc publish publish-dry-run rust-update update-changelog update-evidence release-frb release setup-repo-protections
 
 # FVM command - can be overridden to provide full path on Windows CI
 FVM ?= fvm
@@ -141,6 +141,7 @@ help:
 	@echo ""
 	@echo "  FUZZING (requires nightly Rust; run 'make setup-fuzz' once)"
 	@echo "    make fuzz-list                    - List available fuzz targets"
+	@echo "    make fuzz-crate                   - Write the manifest and lock file the fuzz crate builds from"
 	@echo "    make fuzz-seed                    - Generate the seed corpus (rust/fuzz/corpus/)"
 	@echo "    make fuzz                         - Run a fuzz target"
 	@echo "                                        Example: make fuzz ARGS=\"mls_message -- -max_total_time=60\""
@@ -1074,27 +1075,35 @@ fuzz-list:
 # Run a fuzz target. Pass the target name (and libFuzzer flags) via ARGS.
 #   make fuzz ARGS="mls_message"
 #   make fuzz ARGS="mls_message -- -max_total_time=120"
-fuzz:
+fuzz: fuzz-crate
 	@if [ -z "$(ARGS)" ]; then \
 		echo "Usage: make fuzz ARGS=\"<target> [-- <libfuzzer-flags>]\""; \
 		echo "Available targets:"; \
 		cd rust && cargo +nightly fuzz list; \
 		exit 1; \
 	fi
-	cp rust/Cargo.lock rust/fuzz/Cargo.lock
 	cd rust && cargo +nightly fuzz run $(ARGS)
 
 # Generate the seed corpus (valid inputs) under rust/fuzz/corpus/<target>/.
 # Extend rust/fuzz/examples/gen_corpus.rs as you add fuzz targets.
-#
-# Both targets give the fuzz crate the crate's own lock file first: it is not
-# a member of the crate's workspace and keeps no lock of its own (rust/fuzz/
-# ignores it), so it would otherwise resolve every shared dependency to its
-# newest version and fuzz parsers other than the ones that ship. Cargo adds
-# the fuzz-only crates to the copy.
-fuzz-seed:
-	cp rust/Cargo.lock rust/fuzz/Cargo.lock
+fuzz-seed: fuzz-crate
 	cd rust/fuzz && cargo run --release --example gen_corpus
+
+# What the fuzz crate builds from, made anew before each build and ignored by git.
+#
+# The crate's own lock file: the fuzz crate is not a member of the crate's
+# workspace and keeps no lock of its own, so it would otherwise resolve every
+# shared dependency to its newest version and fuzz parsers other than the ones
+# that ship. Cargo adds the fuzz-only crates to the copy.
+#
+# And the crate's manifest, asking for an rlib, the one kind of library another
+# crate can link. rust/Cargo.toml cannot ask for it: cargo then leaves
+# link-time optimisation out of every release build.
+fuzz-crate:
+	@mkdir -p rust/fuzz/crate
+	@awk '/^crate-type = / { $$0 = "crate-type = [\"rlib\"]\npath = \"../../src/lib.rs\"" } { print }' \
+		rust/Cargo.toml > rust/fuzz/crate/Cargo.toml
+	@cp rust/Cargo.lock rust/fuzz/Cargo.lock
 
 # =============================================================================
 # CI / Version Checks

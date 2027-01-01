@@ -11,6 +11,9 @@
   `keyWrapPublicKey`, `wrapKey` and `unwrapKey` (HPKE with ML-KEM-768 + X25519),
   `mldsa44Sign` and `mldsa44Verify`, in the default bindings; Go's standard
   library reads and writes the same.
+- **Smaller native libraries and web module** — they are linked with link-time
+  optimisation again: a quarter less on Apple platforms, 30 % on Linux, 10 to
+  15 % on Android, and 17 % of the gzipped web module.
 - **Merge upstream v5.1.0, v5.0.0 included, while retaining the Creatika
   build** — openmls 0.10.0, SQLCipher 4.21.0 and, outside Apple platforms,
   OpenSSL 4.1.0. ⚠ On the web `MlsEngine.create` upgrades the database once, and
@@ -144,7 +147,7 @@
   `rust/src/lib.rs`, `rust/src/api/types.rs`) — a build without the new
   `all-ciphersuites` Cargo feature runs on `DefaultCiphersuitesCrypto` instead
   of `HybridCrypto`: RustCrypto, accepting those two suites alone and handing it
-  each of their algorithms as a constant, so link-time optimisation can drop the
+  each of their algorithms as a constant, so link-time optimisation can drop
   code of the others. libcrux (`openmls_libcrux_crypto`) is compiled only with
   `all-ciphersuites`, which builds what earlier releases built, X-Wing on
   libcrux. `supportedCiphersuites()` says which build is
@@ -173,6 +176,14 @@
   full-API bindings on a released binary, whose `rustContentHash` differs.
 
 #### Changed
+
+- **The release builds use link-time optimisation again** (`rust/Cargo.toml`) —
+  the release profile asks for it, but cargo leaves it out, without a warning,
+  for a crate that is also built as an `rlib`, and this one was since
+  `openmls_frb` 1.5.1, for the fuzz crate. The macOS library goes from 3.9 MB to
+  2.9 MB and the web module from 691 KB to 575 KB gzipped. The exported
+  functions are the same, and no call got measurably slower. A clean build
+  takes up to twice as long.
 
 - **On Apple platforms SQLCipher uses CommonCrypto instead of a bundled
   OpenSSL** (`rust/Cargo.toml`, `rust/src/encrypted_db.rs`) — iOS and macOS
@@ -294,6 +305,11 @@
 
 #### Added
 
+- **`make fuzz-crate`** (`Makefile`, `rust/fuzz/Cargo.toml`,
+  `.github/workflows/fuzz.yml`) — writes the manifest the fuzz crate links this
+  one by, the crate's own but for the `rlib`. `make fuzz` and `make fuzz-seed`
+  run it. A test in `rust/src/utils.rs` fails when the release profile's
+  link-time optimisation could not run.
 - **The example app is driven under dart2wasm in CI** (`make
   test-example-wasm`, `example/integration_test/dart2wasm_test.dart`,
   `.github/workflows/test-reusable.yml`) — the test asserts `kIsWasm`, because

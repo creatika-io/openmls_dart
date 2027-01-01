@@ -13,7 +13,8 @@ libfuzzer-sys = "0.4"
 # arbitrary = { version = "1", features = ["derive"] }
 
 [dependencies.openmls_frb]
-path = ".."
+# The crate above under a manifest that asks for an rlib: `make fuzz-crate`.
+path = "crate"
 # The targets fuzz parsers the default bindings do not export.
 features = ["full-api"]
 

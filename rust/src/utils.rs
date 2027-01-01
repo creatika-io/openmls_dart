@@ -134,4 +134,32 @@ mod manifest_tests {
             );
         }
     }
+
+    /// Cargo must be able to run the release profile's link-time optimisation.
+    ///
+    /// It cannot for a crate that is also built as an `rlib`, and then leaves
+    /// `lto` out for the shipped libraries too, without a word: so it was from
+    /// `openmls_frb` 1.5.1 to 4.0.0.
+    ///
+    /// Read from the manifest, as above, because the libraries do not show it:
+    /// they ship stripped, and which code is left differs by target.
+    #[test]
+    fn release_profile_keeps_link_time_optimisation() {
+        let manifest: Vec<&str> = include_str!("../Cargo.toml").lines().map(str::trim).collect();
+        let section = |header: &str| -> Vec<&str> {
+            let inside = manifest.iter().copied().skip_while(|line| *line != header).skip(1);
+            inside.take_while(|line| !line.starts_with('[')).collect()
+        };
+
+        assert!(
+            section("[profile.release]").contains(&"lto = true"),
+            "[profile.release] in rust/Cargo.toml no longer says `lto = true`",
+        );
+        assert!(
+            section("[lib]").contains(&r#"crate-type = ["cdylib", "staticlib"]"#),
+            "[lib] in rust/Cargo.toml names other crate types than cdylib and staticlib. With \
+             an rlib among them cargo drops link-time optimisation from every release build; the \
+             fuzz crate has a manifest of its own for it (`make fuzz-crate`).",
+        );
+    }
 }
