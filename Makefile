@@ -1098,11 +1098,13 @@ fuzz-seed: fuzz-crate
 #
 # And the crate's manifest, asking for an rlib, the one kind of library another
 # crate can link. rust/Cargo.toml cannot ask for it: cargo then leaves
-# link-time optimisation out of every release build.
+# link-time optimisation out of every release build. Cargo looks for build.rs beside the
+# manifest, so that is copied too; a path dependency would need the same care.
 fuzz-crate:
 	@mkdir -p rust/fuzz/crate
 	@awk '/^crate-type = / { $$0 = "crate-type = [\"rlib\"]\npath = \"../../src/lib.rs\"" } { print }' \
 		rust/Cargo.toml > rust/fuzz/crate/Cargo.toml
+	@cp rust/build.rs rust/fuzz/crate/build.rs
 	@cp rust/Cargo.lock rust/fuzz/Cargo.lock
 
 # =============================================================================

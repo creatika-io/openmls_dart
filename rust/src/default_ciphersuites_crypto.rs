@@ -3,9 +3,7 @@
 //!
 //! Every accepted call reaches RustCrypto with one of their own algorithms as a
 //! constant rather than the caller's value, so link-time optimisation can drop
-//! code neither suite uses. That is verifying with ML-DSA-65 and -87. What
-//! hpke-rs and openmls_basic_credential link whatever the suite stays: K-256,
-//! P-256, P-384, ML-KEM-1024, and signing with ML-DSA-65 and -87.
+//! code neither suite uses.
 
 use openmls::prelude::tls_codec::SecretVLBytes;
 use openmls_rust_crypto::{RandError, RustCrypto};

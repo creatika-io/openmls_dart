@@ -20,6 +20,7 @@ on:
   pull_request:
     paths:
       - 'rust/**'
+      - 'Makefile'
       - '.github/workflows/fuzz.yml'
   schedule:
     # Mondays 04:00 UTC
