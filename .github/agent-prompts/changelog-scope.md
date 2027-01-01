@@ -22,8 +22,10 @@ prefer concrete names over categories: a model can check "does this change touch
 ## Crates bound and surface exposed
 
 - Crates bound: `openmls`, `openmls_rust_crypto`, `openmls_basic_credential`,
-  `openmls_traits`, `openmls_libcrux_crypto` — all five unconditionally, in
-  `[dependencies]`. `openmls_libcrux_crypto` is reached for one thing only: the
+  `openmls_traits`, `openmls_libcrux_crypto` — the last only with the
+  `all-ciphersuites` feature, the others always. Without that feature the build
+  executes the ciphersuites 0x0001 and 0x0020 alone.
+  `openmls_libcrux_crypto` is reached for one thing only: the
   X-Wing hybrid post-quantum KEM (`HpkeKemType::XWingKemDraft6`). Everything
   else runs on `openmls_rust_crypto`, so a change confined to libcrux affects
   users only through that ciphersuite.
@@ -80,6 +82,9 @@ prefer concrete names over categories: a model can check "does this change touch
     through `check_lifetime_at`). `KeyPackageIn::validate` is on that path, so
     its checks — signature, protocol version, extensions, lifetime — are visible
     to users of this package.
+  - **Key wrap and ML-DSA-44**, outside MLS: `key_wrap_public_key`, `wrap_key`
+    and `unwrap_key` (HPKE with `HpkeKemType::XWingKemDraft6`, HKDF-SHA384 and
+    AES-256-GCM through `OpenMlsCrypto`), `mldsa44_sign` and `mldsa44_verify`.
   - **Ciphersuites and crypto types** that appear in those signatures —
     `Ciphersuite`, `HpkeKemType`, credential and extension types. A ciphersuite
     added, removed or renamed upstream is visible here even when nothing else

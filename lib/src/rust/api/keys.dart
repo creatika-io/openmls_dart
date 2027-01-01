@@ -25,6 +25,40 @@ Uint8List serializeSigner({
   publicKey: publicKey,
 );
 
+/// Signs `message` with ML-DSA-44 (FIPS 204) and returns the signature, 2,420
+/// bytes.
+///
+/// `privateKey` is the 32-byte seed that `MlsSignatureKeyPair.privateKey`
+/// returns on a suite that signs with ML-DSA-44. It is pure ML-DSA with an
+/// empty context, deterministic: the same message gives the same signature.
+///
+/// # Security
+/// The same key signs what a member sends in MLS, and there is no context to
+/// tell the two apart. Let what you sign here begin with a label of your own:
+/// MLS's begins with the length of a label that starts with `MLS 1.0 `.
+Uint8List mldsa44Sign({
+  required List<int> privateKey,
+  required List<int> message,
+}) => RustLib.instance.api.crateApiKeysMldsa44Sign(
+  privateKey: privateKey,
+  message: message,
+);
+
+/// Whether `signature` is the ML-DSA-44 signature of `message` by the key
+/// behind `publicKey`, as `mldsa44Sign` makes it.
+///
+/// Fails when the public key is not 1,312 bytes long or the signature not
+/// 2,420. Any other signature that does not fit is `false`.
+bool mldsa44Verify({
+  required List<int> publicKey,
+  required List<int> message,
+  required List<int> signature,
+}) => RustLib.instance.api.crateApiKeysMldsa44Verify(
+  publicKey: publicKey,
+  message: message,
+  signature: signature,
+);
+
 // Rust type: RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<MlsSignatureKeyPair>>
 abstract class MlsSignatureKeyPair implements RustOpaqueInterface {
   /// Generate a new signature key pair for the given ciphersuite's signature scheme.

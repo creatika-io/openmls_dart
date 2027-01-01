@@ -10,6 +10,7 @@ import 'api/config.dart';
 import 'api/credential.dart';
 import 'api/engine.dart';
 import 'api/init.dart';
+import 'api/key_wrap.dart';
 import 'api/keys.dart';
 import 'api/types.dart';
 import 'dart:async';
@@ -1280,6 +1281,25 @@ class RustLibWire implements BaseWire {
       wasmModule.wire__crate__api__init__is_openmls_initialized();
 
   JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__key_wrap__key_wrap_public_key(JSAny seed) =>
+      wasmModule.wire__crate__api__key_wrap__key_wrap_public_key(seed);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__keys__mldsa44_sign(JSAny private_key, JSAny message) =>
+      wasmModule.wire__crate__api__keys__mldsa44_sign(private_key, message);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__keys__mldsa44_verify(
+    JSAny public_key,
+    JSAny message,
+    JSAny signature,
+  ) => wasmModule.wire__crate__api__keys__mldsa44_verify(
+    public_key,
+    message,
+    signature,
+  );
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
   wire__crate__api__config__mls_group_config_default_config(int ciphersuite) =>
       wasmModule.wire__crate__api__config__mls_group_config_default_config(
         ciphersuite,
@@ -1311,6 +1331,28 @@ class RustLibWire implements BaseWire {
   JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
   wire__crate__api__types__supported_ciphersuites() =>
       wasmModule.wire__crate__api__types__supported_ciphersuites();
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__key_wrap__unwrap_key(
+    JSAny seed,
+    String purpose,
+    JSAny wrapped_key,
+  ) => wasmModule.wire__crate__api__key_wrap__unwrap_key(
+    seed,
+    purpose,
+    wrapped_key,
+  );
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__key_wrap__wrap_key(
+    JSAny recipient_public_key,
+    String purpose,
+    JSAny key,
+  ) => wasmModule.wire__crate__api__key_wrap__wrap_key(
+    recipient_public_key,
+    purpose,
+    key,
+  );
 
   void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerMlsCredential(
@@ -1499,6 +1541,19 @@ extension type RustLibWasmModule._(JSObject _) implements JSObject {
   wire__crate__api__init__is_openmls_initialized();
 
   external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__key_wrap__key_wrap_public_key(JSAny seed);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__keys__mldsa44_sign(JSAny private_key, JSAny message);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__keys__mldsa44_verify(
+    JSAny public_key,
+    JSAny message,
+    JSAny signature,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
   wire__crate__api__config__mls_group_config_default_config(int ciphersuite);
 
   external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
@@ -1516,6 +1571,20 @@ extension type RustLibWasmModule._(JSObject _) implements JSObject {
 
   external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
   wire__crate__api__types__supported_ciphersuites();
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__key_wrap__unwrap_key(
+    JSAny seed,
+    String purpose,
+    JSAny wrapped_key,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__key_wrap__wrap_key(
+    JSAny recipient_public_key,
+    String purpose,
+    JSAny key,
+  );
 
   external void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerMlsCredential(

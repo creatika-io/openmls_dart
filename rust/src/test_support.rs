@@ -5,6 +5,30 @@ use openmls::prelude::{tls_codec::*, *};
 use openmls_basic_credential::SignatureKeyPair;
 use openmls_traits::OpenMlsProvider;
 
+/// A value of the vectors that Go's standard library wrote and checks
+/// (test/fixtures/go_interop), by its JSON pointer.
+pub(crate) fn go_text(pointer: &str) -> String {
+    let vectors: serde_json::Value =
+        serde_json::from_str(include_str!("../../test/fixtures/go_interop/vectors.json"))
+            .expect("the vectors are JSON");
+    let value = vectors.pointer(pointer).and_then(serde_json::Value::as_str);
+    value.unwrap_or_else(|| panic!("no vector {pointer}")).to_string()
+}
+
+pub(crate) fn go_bytes(pointer: &str) -> Vec<u8> {
+    let text = go_text(pointer);
+    (0..text.len())
+        .step_by(2)
+        .map(|at| u8::from_str_radix(&text[at..at + 2], 16).expect("hex"))
+        .collect()
+}
+
+/// `bytes` with one bit changed at `index`.
+pub(crate) fn tampered(mut bytes: Vec<u8>, index: usize) -> Vec<u8> {
+    bytes[index] ^= 1;
+    bytes
+}
+
 /// The PRODUCTION provider with empty in-memory storage — the lifecycle
 /// test must exercise the exact provider wiring that ships, not a copy.
 fn test_provider() -> SnapshotOpenMlsProvider {

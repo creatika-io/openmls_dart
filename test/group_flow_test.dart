@@ -7,15 +7,28 @@ import 'package:test/test.dart';
 
 import 'test_helpers.dart';
 
-const _mandatoryCiphersuiteCodePoint = 0x0001;
+/// A suite of the default build, with its code point and that of the scheme it
+/// signs with.
+typedef _Suite = ({MlsCiphersuite suite, int codePoint, int signatureScheme});
+
+const _classical = (
+  suite: MlsCiphersuite.mls128DhkemX25519Aes128GcmSha256Ed25519,
+  codePoint: 0x0001,
+  signatureScheme: 0x0807,
+);
+const _postQuantum = (
+  suite: MlsCiphersuite.mls128Mlkem768X25519Chacha20Poly1305Sha384Mldsa44,
+  codePoint: 0x0020,
+  signatureScheme: 0x0904,
+);
 const _unexecutedSuite = MlsCiphersuite.mls128DhkemP256Aes128GcmSha256P256;
 const _ecdsaP256SignatureScheme = 0x0403;
 const _basicCredentialType = 1;
 const _exporterLabel = 'group flow test';
 final _groupId = Uint8List.fromList(utf8.encode('group-flow'));
 
-MlsGroupConfig _plaintextConfig() {
-  final defaults = defaultConfig();
+MlsGroupConfig _plaintextConfig(MlsCiphersuite suite) {
+  final defaults = defaultConfig(suite: suite);
   return MlsGroupConfig(
     ciphersuite: defaults.ciphersuite,
     wireFormatPolicy: MlsWireFormatPolicy.plaintext,
@@ -28,9 +41,9 @@ MlsGroupConfig _plaintextConfig() {
   );
 }
 
-MlsCapabilities _mandatorySuiteCapabilities() => MlsCapabilities(
+MlsCapabilities _capabilitiesListing(int codePoint) => MlsCapabilities(
   versions: Uint16List(0),
-  ciphersuites: Uint16List.fromList([_mandatoryCiphersuiteCodePoint]),
+  ciphersuites: Uint16List.fromList([codePoint]),
   extensions: Uint16List(0),
   proposals: Uint16List(0),
   credentials: Uint16List.fromList([_basicCredentialType]),
@@ -49,18 +62,33 @@ FlexibleCommitOptions _commitOptions({
 );
 
 void main() {
+  setUpAll(Openmls.init);
+
+  test('the build executes 0x0001 and 0x0020, or every suite', () {
+    expect(
+      supportedCiphersuites(),
+      anyOf(
+        equals([_classical.suite, _postQuantum.suite]),
+        unorderedEquals(MlsCiphersuite.values),
+      ),
+    );
+  });
+
+  group('on 0x0001', () => _groupFlow(_classical, other: _postQuantum));
+  group('on 0x0020', () => _groupFlow(_postQuantum, other: _classical));
+}
+
+void _groupFlow(_Suite on, {required _Suite other}) {
   late MlsEngine alice;
   late MlsEngine bob;
   late TestIdentity aliceId;
   late TestIdentity bobId;
 
-  setUpAll(Openmls.init);
-
   setUp(() async {
     alice = await createTestEngine();
     bob = await createTestEngine();
-    aliceId = TestIdentity.create('alice');
-    bobId = TestIdentity.create('bob');
+    aliceId = TestIdentity.create('alice', ciphersuite: on.suite);
+    bobId = TestIdentity.create('bob', ciphersuite: on.suite);
   });
 
   tearDown(() async {
@@ -70,12 +98,12 @@ void main() {
 
   Future<void> createGroup(MlsEngine engine, TestIdentity identity) =>
       engine.createGroupWithBuilder(
-        config: _plaintextConfig(),
+        config: _plaintextConfig(on.suite),
         signerBytes: identity.signerBytes,
         credentialIdentity: identity.credentialIdentity,
         signerPublicKey: identity.publicKey,
         groupId: _groupId,
-        capabilities: _mandatorySuiteCapabilities(),
+        capabilities: _capabilitiesListing(on.codePoint),
         credentialBytes: identity.serializedCredential,
       );
 
@@ -84,7 +112,7 @@ void main() {
     TestIdentity identity,
     Uint8List groupInfo,
   ) => engine.joinGroupExternalCommitV2(
-    config: _plaintextConfig(),
+    config: _plaintextConfig(on.suite),
     groupInfoBytes: groupInfo,
     signerBytes: identity.signerBytes,
     credentialIdentity: identity.credentialIdentity,
@@ -112,13 +140,21 @@ void main() {
     );
   }
 
-  test('the build executes the mandatory suite', () {
-    expect(
-      supportedCiphersuites(),
-      anyOf(
-        equals(const [MlsCiphersuite.mls128DhkemX25519Aes128GcmSha256Ed25519]),
-        unorderedEquals(MlsCiphersuite.values),
-      ),
+  test('a client on the other suite cannot join', () async {
+    await createGroup(alice, aliceId);
+    final groupInfo = await alice.exportGroupInfo(
+      groupIdBytes: _groupId,
+      signerBytes: aliceId.signerBytes,
+    );
+    final carolId = TestIdentity.create('carol', ciphersuite: other.suite);
+
+    await expectLater(
+      joinByExternalCommit(bob, carolId, groupInfo),
+      throwsA(contains('make a signature key pair for that ciphersuite')),
+    );
+    await expectLater(
+      bob.groupEpoch(groupIdBytes: _groupId),
+      throwsA(contains('No group found')),
     );
   });
 
@@ -170,16 +206,13 @@ void main() {
       if (skipWhenP256IsExecuted()) return;
       await expectLater(
         alice.createGroupWithBuilder(
-          config: defaultConfig(),
+          config: defaultConfig(suite: on.suite),
           signerBytes: aliceId.signerBytes,
           credentialIdentity: aliceId.credentialIdentity,
           signerPublicKey: aliceId.publicKey,
           capabilities: MlsCapabilities(
             versions: Uint16List(0),
-            ciphersuites: Uint16List.fromList([
-              _mandatoryCiphersuiteCodePoint,
-              0x0002,
-            ]),
+            ciphersuites: Uint16List.fromList([on.codePoint, 0x0002]),
             extensions: Uint16List(0),
             proposals: Uint16List(0),
             credentials: Uint16List(0),
@@ -200,7 +233,7 @@ void main() {
       );
       await expectLater(
         alice.createGroupWithBuilder(
-          config: defaultConfig(),
+          config: defaultConfig(suite: on.suite),
           signerBytes: p256Signer,
           credentialIdentity: aliceId.credentialIdentity,
           signerPublicKey: aliceId.publicKey,
@@ -215,7 +248,7 @@ void main() {
         jsonDecode(utf8.decode(aliceId.signerBytes)) as Map<String, dynamic>;
     expect(decoded.keys, unorderedEquals(['private', 'public', 'scheme']));
     expect(decoded['public'], equals(aliceId.publicKey));
-    expect(decoded['scheme'], equals(0x0807));
+    expect(decoded['scheme'], equals(on.signatureScheme));
   });
 
   test('a basic credential round-trips through its wire form', () {

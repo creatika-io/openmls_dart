@@ -4,6 +4,13 @@
 
 #### ✨ Highlights
 
+- **The default build also runs the post-quantum ciphersuite 0x0020** —
+  `mls128Mlkem768X25519Chacha20Poly1305Sha384Mldsa44`, beside 0x0001, on
+  RustCrypto.
+- **Wrap a key for somebody, and sign with the post-quantum key of a device** —
+  `keyWrapPublicKey`, `wrapKey` and `unwrapKey` (HPKE with ML-KEM-768 + X25519),
+  `mldsa44Sign` and `mldsa44Verify`, in the default bindings; Go's standard
+  library reads and writes the same.
 - **Merge upstream v5.1.0, v5.0.0 included, while retaining the Creatika
   build** — openmls 0.10.0, SQLCipher 4.21.0 and, outside Apple platforms,
   OpenSSL 4.1.0. ⚠ On the web `MlsEngine.create` upgrades the database once, and
@@ -22,8 +29,7 @@
   `group_context_extensions_test.dart`, `received_aad_test.dart` and
   `returned_welcome_and_group_info_test.dart` move to `test_full_api/`.
 - **A leaf advertises the ciphersuite it is for, as upstream's does** — the
-  fork's own default, every suite the build executes, is gone; on the default
-  build both are 0x0001. A list that names a suite the build does not run is
+  fork's own default, every suite the build executes, is gone. A list that names a suite the build does not run is
   still refused, now with upstream's error.
 - **Merge upstream v4.2.0 while retaining the Creatika build** — the web's
   WASM module ships in the package's `wasm/` as a Flutter web asset, and the
@@ -87,8 +93,8 @@
   of this package is affected.
 - **A malformed X-Wing key from a peer no longer panics** — RUSTSEC-2026-0331,
   on the 0x004D suite only, which only an `all-ciphersuites` build has.
-- **The default native library runs only ciphersuite 0x0001 (breaking)** — the
-  `all-ciphersuites` Cargo feature restores the other thirteen.
+- **The default native library runs only ciphersuites 0x0001 and 0x0020
+  (breaking)** — the `all-ciphersuites` Cargo feature restores the other twelve.
 - **The default bindings export only what the creatika app calls
   (breaking)** — the `full-api` Cargo feature restores the rest.
 - **The native library is less than half its size** — together with
@@ -103,27 +109,51 @@
   GHSA-p276-g3f3-wwgh in 0.9.2 and the one in 0.9.1.
 - **openmls_frb v4.0.0** — Rust FFI bindings
 
+#### Added
+
+- **The post-quantum ciphersuite 0x0020 in the default build**
+  (`rust/Cargo.toml`, `rust/src/default_ciphersuites_crypto.rs`) —
+  `mls128Mlkem768X25519Chacha20Poly1305Sha384Mldsa44`: ML-KEM-768 + X25519,
+  ChaCha20-Poly1305, SHA-384 and ML-DSA-44, on RustCrypto. OpenMLS's
+  `draft-ietf-mls-pq-ciphersuites` feature is always on for it. Everything but
+  0x0001 and 0x0020 stays refused. A group keeps its suite, and a signature key
+  pair fits one of the two only: a client whose key pair is for the other suite
+  cannot join. The suite is experimental, on a code point IANA has not
+  registered yet. ⚠ Every signature is 2,420 bytes and a member adds about
+  6.3 KB to the exported GroupInfo, where 0x0001 takes 64 bytes and 0.3 KB.
+  With the calls below, the web module grows by 61 KB gzipped and the native
+  library by about a tenth.
+- **`keyWrapPublicKey`, `wrapKey` and `unwrapKey`** (`rust/src/api/key_wrap.rs`)
+  — wrap a 32-byte key for the holder of a 32-byte seed, for one purpose: HPKE
+  (RFC 9180) in base mode, `MLKEM768-X25519` (0x647a), HKDF-SHA384, AES-256-GCM.
+  A wrap is 1,168 bytes.
+- **`mldsa44Sign` and `mldsa44Verify`** (`rust/src/api/keys.rs`) — sign a message
+  of the application with the ML-DSA-44 key a member signs with in MLS, and
+  check one. All five are synchronous, in the default bindings and in every
+  build, and agree with Go's `crypto/hpke` and `crypto/mldsa` on the vectors in
+  `test/fixtures/go_interop/`.
+- **Post-quantum private keys are wiped when they are dropped**
+  (`rust/Cargo.toml`) — the `zeroize` feature of `ml-dsa` and `x-wing`, which
+  OpenMLS's provider leaves off, in every build.
+
 #### Changed (Breaking)
 
-- **The default native library executes only RFC 9420's
-  mandatory-to-implement ciphersuite, 0x0001** (`rust/Cargo.toml`,
-  `rust/src/mandatory_ciphersuite_crypto.rs`, `rust/src/lib.rs`,
-  `rust/src/api/types.rs`) — a build without the new `all-ciphersuites`
-  Cargo feature runs on `MandatoryCiphersuiteCrypto` instead of
-  `HybridCrypto`: RustCrypto, accepting suite 0x0001 alone and handing it
-  each of that suite's algorithms as a constant, so link-time optimisation
-  drops the code of every other one. libcrux (`openmls_libcrux_crypto`) and
-  openmls's `draft-ietf-mls-pq-ciphersuites` feature are compiled only with
-  `all-ciphersuites`, which builds what earlier releases built: thirteen
-  suites, X-Wing on libcrux. `supportedCiphersuites()` says which build is
+- **The default native library executes only two ciphersuites, 0x0001 and
+  0x0020** (`rust/Cargo.toml`, `rust/src/default_ciphersuites_crypto.rs`,
+  `rust/src/lib.rs`, `rust/src/api/types.rs`) — a build without the new
+  `all-ciphersuites` Cargo feature runs on `DefaultCiphersuitesCrypto` instead
+  of `HybridCrypto`: RustCrypto, accepting those two suites alone and handing it
+  each of their algorithms as a constant, so link-time optimisation can drop the
+  code of the others. libcrux (`openmls_libcrux_crypto`) is compiled only with
+  `all-ciphersuites`, which builds what earlier releases built, X-Wing on
+  libcrux. `supportedCiphersuites()` says which build is
   loaded. On the default one, a group, key package or signature key on any
   other suite fails with an error rather than reaching openmls, and so do a
   stored signer whose signature scheme no executed suite uses and any call on
-  a stored group of such a suite (`deleteGroup` still removes it). Leaf nodes
-  built without an explicit ciphersuite list — groups, key packages, external
-  joins — advertise the suites the build executes instead of OpenMLS's fixed
-  0x0001–0x0003, and an explicit list naming any other suite is refused.
-  **Action required:** an app that uses a suite other than 0x0001 builds the
+  a stored group of such a suite (`deleteGroup` still removes it). An explicit
+  ciphersuite list in a leaf's capabilities that names any other suite is
+  refused.
+  **Action required:** an app that uses another suite builds the
   native library itself with `--features all-ciphersuites`; the released
   binaries are the default build.
 - **The committed bindings export only what the creatika app calls**

@@ -33,9 +33,10 @@ Debian 12 do not.
 
 ## Post-Quantum Support (Experimental)
 
-This fork's default native build executes only RFC 9420's mandatory-to-implement
-suite 0x0001; everything below needs the native library built with the
-`all-ciphersuites` Cargo feature. `supportedCiphersuites()` says which build is loaded.
+This fork's default native build executes two suites: RFC 9420's
+mandatory-to-implement 0x0001 and the post-quantum 0x0020. Everything else below
+needs the native library built with the `all-ciphersuites` Cargo feature.
+`supportedCiphersuites()` says which build is loaded.
 
 With that feature, `supportedCiphersuites()` returns fourteen ciphersuites. Four are
 IANA-registered MLS 1.0 suites from RFC 9420; **the other ten are experimental
@@ -45,18 +46,19 @@ generation.
 
 ### The classical suites (interoperable)
 
-| Suite | Value |
-|---|---|
-| `mls128DhkemX25519Aes128GcmSha256Ed25519` | 0x0001 |
-| `mls128DhkemP256Aes128GcmSha256P256` | 0x0002 |
-| `mls128DhkemX25519Chacha20Poly1305Sha256Ed25519` | 0x0003 |
-| `mls256DhkemP384Aes256GcmSha384P384` | 0x0007 |
+| Suite | Value | Default build |
+|---|---|:---:|
+| `mls128DhkemX25519Aes128GcmSha256Ed25519` | 0x0001 | yes |
+| `mls128DhkemP256Aes128GcmSha256P256` | 0x0002 | |
+| `mls128DhkemX25519Chacha20Poly1305Sha256Ed25519` | 0x0003 | |
+| `mls256DhkemP384Aes256GcmSha384P384` | 0x0007 | |
 
 ### The post-quantum suites (experimental)
 
 `Hybrid` means the KEM keeps a classical component, so group secrets stay
 confidential if *either* half holds. `PQ-only` means there is **no classical
-fallback**: a break of ML-KEM (or ML-DSA) breaks the suite outright.
+fallback**: a break of ML-KEM (or ML-DSA) breaks the suite outright. The default
+build executes 0x0020 alone of these.
 
 | Suite | Value | Up to 4.2.0 | KEM | Signature |
 |---|---|---|---|---|
@@ -230,7 +232,8 @@ create/close, `createGroupWithBuilder`, `joinGroupExternalCommitV2`,
 `flexibleCommit`, `mergePendingCommit`, `processMessage`, `exportGroupInfo`,
 `exportSecret`, `groupEpoch`, `groupIsActive`, `groupMembers`, `deleteGroup`,
 `mlsMessageExtractEpoch`, `mlsMessageContentType`, signature key generation,
-`serializeSigner` and basic credentials. Everything below is still in the Rust
+`serializeSigner`, basic credentials, and the key wrap and ML-DSA-44 calls below.
+The rest of the API is still in the Rust
 crate behind the `full-api` Cargo feature: `make codegen ARGS="--rust-features
 full-api"`, then `make build ARGS="--features full-api"`; its Dart tests live in
 `test_full_api/` (`make test ARGS="test test_full_api"`).
@@ -245,6 +248,25 @@ pending own commits, also change submission/recovery to merge on acceptance,
 clear on rejection, and publish the Welcome/GroupInfo only after acceptance;
 `clearPendingCommit` requires `full-api` too.
 
+### Key wrap and ML-DSA-44
+
+Five synchronous calls outside MLS, in every build and on every platform:
+
+| Call | What it does |
+|------|--------------|
+| `keyWrapPublicKey(seed:)` | The public key (1,216 bytes) of a 32-byte seed |
+| `wrapKey(recipientPublicKey:, purpose:, key:)` | Wraps a 32-byte key for that public key and one purpose: 1,168 bytes |
+| `unwrapKey(seed:, purpose:, wrappedKey:)` | Opens the wrap, or throws |
+| `mldsa44Sign(privateKey:, message:)` | Signs with the key pair of an ML-DSA-44 suite: 2,420 bytes |
+| `mldsa44Verify(publicKey:, message:, signature:)` | Whether the signature fits; throws on a wrong length |
+
+The wrap is HPKE (RFC 9180) in base mode with `MLKEM768-X25519` (0x647a),
+HKDF-SHA384 and AES-256-GCM, the purpose as `info`. The signature is pure ML-DSA
+(FIPS 204) with an empty context. Both match Go's `crypto/hpke` and
+`crypto/mldsa`: `test/fixtures/go_interop/` has the vectors and the Go program that
+writes and checks them.
+
+### The full API
 
 | Category | Status | Description |
 |----------|:------:|-------------|

@@ -26,6 +26,7 @@ import 'capabilities/credentials.dart';
 import 'capabilities/groups.dart';
 import 'capabilities/init.dart';
 import 'capabilities/key_packages.dart';
+import 'capabilities/key_wrap.dart';
 import 'capabilities/keys.dart';
 import 'capabilities/membership.dart';
 import 'capabilities/messages.dart';
@@ -44,6 +45,7 @@ void main() => declareCapabilities(
   capabilities: () {
     initCapabilities();
     keyCapabilities();
+    keyWrapCapabilities();
     credentialCapabilities();
     keyPackageCapabilities();
     groupCapabilities();

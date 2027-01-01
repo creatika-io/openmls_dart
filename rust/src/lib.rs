@@ -8,13 +8,13 @@ mod encrypted_db;
 #[cfg(feature = "all-ciphersuites")]
 mod hybrid_crypto;
 #[cfg(not(feature = "all-ciphersuites"))]
-mod mandatory_ciphersuite_crypto;
+mod default_ciphersuites_crypto;
 mod snapshot_storage;
 
 #[cfg(feature = "all-ciphersuites")]
 pub(crate) use hybrid_crypto::HybridCrypto as CryptoBackend;
 #[cfg(not(feature = "all-ciphersuites"))]
-pub(crate) use mandatory_ciphersuite_crypto::MandatoryCiphersuiteCrypto as CryptoBackend;
+pub(crate) use default_ciphersuites_crypto::DefaultCiphersuitesCrypto as CryptoBackend;
 // The FRB-generated bridge and encrypted_db's WASM `unsafe impl Send/Sync` are
 // the only two places that legitimately need unsafe, and each opts out with an
 // item-level `#[allow(unsafe_code)]` — here on the module, there on the two

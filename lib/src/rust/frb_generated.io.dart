@@ -7,6 +7,7 @@ import 'api/config.dart';
 import 'api/credential.dart';
 import 'api/engine.dart';
 import 'api/init.dart';
+import 'api/key_wrap.dart';
 import 'api/keys.dart';
 import 'api/types.dart';
 import 'dart:async';
@@ -1851,6 +1852,85 @@ class RustLibWire implements BaseWire {
       _wire__crate__api__init__is_openmls_initializedPtr
           .asFunction<WireSyncRust2DartDco Function()>();
 
+  WireSyncRust2DartDco wire__crate__api__key_wrap__key_wrap_public_key(
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> seed,
+  ) {
+    return _wire__crate__api__key_wrap__key_wrap_public_key(seed);
+  }
+
+  late final _wire__crate__api__key_wrap__key_wrap_public_keyPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+          )
+        >
+      >('frbgen_openmls_wire__crate__api__key_wrap__key_wrap_public_key');
+  late final _wire__crate__api__key_wrap__key_wrap_public_key =
+      _wire__crate__api__key_wrap__key_wrap_public_keyPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__keys__mldsa44_sign(
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> private_key,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> message,
+  ) {
+    return _wire__crate__api__keys__mldsa44_sign(private_key, message);
+  }
+
+  late final _wire__crate__api__keys__mldsa44_signPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+          )
+        >
+      >('frbgen_openmls_wire__crate__api__keys__mldsa44_sign');
+  late final _wire__crate__api__keys__mldsa44_sign =
+      _wire__crate__api__keys__mldsa44_signPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__keys__mldsa44_verify(
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> public_key,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> message,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> signature,
+  ) {
+    return _wire__crate__api__keys__mldsa44_verify(
+      public_key,
+      message,
+      signature,
+    );
+  }
+
+  late final _wire__crate__api__keys__mldsa44_verifyPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+          )
+        >
+      >('frbgen_openmls_wire__crate__api__keys__mldsa44_verify');
+  late final _wire__crate__api__keys__mldsa44_verify =
+      _wire__crate__api__keys__mldsa44_verifyPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            )
+          >();
+
   WireSyncRust2DartDco
   wire__crate__api__config__mls_group_config_default_config(int ciphersuite) {
     return _wire__crate__api__config__mls_group_config_default_config(
@@ -1953,6 +2033,66 @@ class RustLibWire implements BaseWire {
   late final _wire__crate__api__types__supported_ciphersuites =
       _wire__crate__api__types__supported_ciphersuitesPtr
           .asFunction<WireSyncRust2DartDco Function()>();
+
+  WireSyncRust2DartDco wire__crate__api__key_wrap__unwrap_key(
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> seed,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> purpose,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> wrapped_key,
+  ) {
+    return _wire__crate__api__key_wrap__unwrap_key(seed, purpose, wrapped_key);
+  }
+
+  late final _wire__crate__api__key_wrap__unwrap_keyPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+          )
+        >
+      >('frbgen_openmls_wire__crate__api__key_wrap__unwrap_key');
+  late final _wire__crate__api__key_wrap__unwrap_key =
+      _wire__crate__api__key_wrap__unwrap_keyPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__key_wrap__wrap_key(
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> recipient_public_key,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> purpose,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> key,
+  ) {
+    return _wire__crate__api__key_wrap__wrap_key(
+      recipient_public_key,
+      purpose,
+      key,
+    );
+  }
+
+  late final _wire__crate__api__key_wrap__wrap_keyPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+          )
+        >
+      >('frbgen_openmls_wire__crate__api__key_wrap__wrap_key');
+  late final _wire__crate__api__key_wrap__wrap_key =
+      _wire__crate__api__key_wrap__wrap_keyPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            )
+          >();
 
   void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerMlsCredential(

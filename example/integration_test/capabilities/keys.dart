@@ -11,10 +11,13 @@ void keyCapabilities() {
       const ed25519 = 0x0807;
       const ecdsaP256 = 0x0403;
       const ecdsaP384 = 0x0503;
+      const mldsa44 = 0x0904;
       final suites = {
         defaultSuite: ed25519,
         MlsCiphersuite.mls128DhkemP256Aes128GcmSha256P256: ecdsaP256,
         MlsCiphersuite.mls192Mlkem1024Aes256GcmSha384P384: ecdsaP384,
+        MlsCiphersuite.mls128Mlkem768X25519Chacha20Poly1305Sha384Mldsa44:
+            mldsa44,
         // The post-quantum suite this package delegates to libcrux still
         // signs with Ed25519: only its KEM is new.
         MlsCiphersuite.mls256XwingChacha20Poly1305Sha256Ed25519: ed25519,
@@ -75,6 +78,37 @@ void keyCapabilities() {
       final received = await bob.receive(group, message.ciphertext);
       expect(textOf(received.applicationMessage!), 'signed by the rebuilt key');
       expect(received.senderIndex, 0);
+    });
+
+    capability('a member signs a message of the application with its ML-DSA-44 '
+        'key', () async {
+      final alice = await Party.create(
+        'alice',
+        suite: MlsCiphersuite.mls128Mlkem768X25519Chacha20Poly1305Sha384Mldsa44,
+      );
+      final message = bytesOf('signed outside the group');
+      final signature = mldsa44Sign(
+        privateKey: alice.keys.privateKey(),
+        message: message,
+      );
+
+      expect(signature, hasLength(2420));
+      expect(
+        mldsa44Verify(
+          publicKey: alice.publicKey,
+          message: message,
+          signature: signature,
+        ),
+        isTrue,
+      );
+      expect(
+        mldsa44Verify(
+          publicKey: alice.publicKey,
+          message: bytesOf('another message'),
+          signature: signature,
+        ),
+        isFalse,
+      );
     });
 
     capability('a member signs with the key it was given', () async {

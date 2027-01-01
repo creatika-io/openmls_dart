@@ -864,7 +864,7 @@ This project uses a **snapshot pattern** for MLS storage (vs Wire's 18+ entity t
 | `rust/src/encrypted_db.rs` | EncryptedDb (SQLCipher native, IDB+AES-GCM WASM) |
 | `rust/src/web_upgrade.rs` | Opening the web database, and the upgrade of an earlier release's |
 | `rust/src/api/engine.rs` | MlsEngine (load → operate → commit cycle) |
-| `rust/src/mandatory_ciphersuite_crypto.rs` | Default crypto backend: RustCrypto restricted to suite 0x0001 |
+| `rust/src/default_ciphersuites_crypto.rs` | Default crypto backend: RustCrypto restricted to suites 0x0001 and 0x0020 |
 | `rust/src/hybrid_crypto.rs` | `all-ciphersuites` crypto backend (RustCrypto for classical suites; X-Wing PQ KEM → libcrux, lazy init) |
 
 ### Native vs WASM loading
