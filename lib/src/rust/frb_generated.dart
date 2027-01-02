@@ -7,6 +7,7 @@ import 'api/config.dart';
 import 'api/credential.dart';
 import 'api/engine.dart';
 import 'api/init.dart';
+import 'api/key_wrap.dart';
 import 'api/keys.dart';
 import 'api/types.dart';
 import 'dart:async';
@@ -69,7 +70,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.14.0-beta.2';
 
   @override
-  int get rustContentHash => -1374080895;
+  int get rustContentHash => -446297201;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -201,6 +202,19 @@ abstract class RustLibApi extends BaseApi {
 
   bool crateApiInitIsOpenmlsInitialized();
 
+  Uint8List crateApiKeyWrapKeyWrapPublicKey({required List<int> seed});
+
+  Uint8List crateApiKeysMldsa44Sign({
+    required List<int> privateKey,
+    required List<int> message,
+  });
+
+  bool crateApiKeysMldsa44Verify({
+    required List<int> publicKey,
+    required List<int> message,
+    required List<int> signature,
+  });
+
   MlsGroupConfig crateApiConfigMlsGroupConfigDefaultConfig({
     required MlsCiphersuite ciphersuite,
   });
@@ -218,6 +232,18 @@ abstract class RustLibApi extends BaseApi {
   });
 
   List<MlsCiphersuite> crateApiTypesSupportedCiphersuites();
+
+  Uint8List crateApiKeyWrapUnwrapKey({
+    required List<int> seed,
+    required String purpose,
+    required List<int> wrappedKey,
+  });
+
+  Uint8List crateApiKeyWrapWrapKey({
+    required List<int> recipientPublicKey,
+    required String purpose,
+    required List<int> key,
+  });
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_MlsCredential;
@@ -1102,6 +1128,86 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "is_openmls_initialized", argNames: []);
 
   @override
+  Uint8List crateApiKeyWrapKeyWrapPublicKey({required List<int> seed}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          var arg0 = cst_encode_list_prim_u_8_loose(seed);
+          return wire.wire__crate__api__key_wrap__key_wrap_public_key(arg0);
+        },
+        codec: DcoCodec(
+          decodeSuccessData: dco_decode_list_prim_u_8_strict,
+          decodeErrorData: dco_decode_String,
+        ),
+        constMeta: kCrateApiKeyWrapKeyWrapPublicKeyConstMeta,
+        argValues: [seed],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeyWrapKeyWrapPublicKeyConstMeta =>
+      const TaskConstMeta(debugName: "key_wrap_public_key", argNames: ["seed"]);
+
+  @override
+  Uint8List crateApiKeysMldsa44Sign({
+    required List<int> privateKey,
+    required List<int> message,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          var arg0 = cst_encode_list_prim_u_8_loose(privateKey);
+          var arg1 = cst_encode_list_prim_u_8_loose(message);
+          return wire.wire__crate__api__keys__mldsa44_sign(arg0, arg1);
+        },
+        codec: DcoCodec(
+          decodeSuccessData: dco_decode_list_prim_u_8_strict,
+          decodeErrorData: dco_decode_String,
+        ),
+        constMeta: kCrateApiKeysMldsa44SignConstMeta,
+        argValues: [privateKey, message],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysMldsa44SignConstMeta => const TaskConstMeta(
+    debugName: "mldsa44_sign",
+    argNames: ["privateKey", "message"],
+  );
+
+  @override
+  bool crateApiKeysMldsa44Verify({
+    required List<int> publicKey,
+    required List<int> message,
+    required List<int> signature,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          var arg0 = cst_encode_list_prim_u_8_loose(publicKey);
+          var arg1 = cst_encode_list_prim_u_8_loose(message);
+          var arg2 = cst_encode_list_prim_u_8_loose(signature);
+          return wire.wire__crate__api__keys__mldsa44_verify(arg0, arg1, arg2);
+        },
+        codec: DcoCodec(
+          decodeSuccessData: dco_decode_bool,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiKeysMldsa44VerifyConstMeta,
+        argValues: [publicKey, message, signature],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysMldsa44VerifyConstMeta => const TaskConstMeta(
+    debugName: "mldsa44_verify",
+    argNames: ["publicKey", "message", "signature"],
+  );
+
+  @override
   MlsGroupConfig crateApiConfigMlsGroupConfigDefaultConfig({
     required MlsCiphersuite ciphersuite,
   }) {
@@ -1239,6 +1345,66 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiTypesSupportedCiphersuitesConstMeta =>
       const TaskConstMeta(debugName: "supported_ciphersuites", argNames: []);
+
+  @override
+  Uint8List crateApiKeyWrapUnwrapKey({
+    required List<int> seed,
+    required String purpose,
+    required List<int> wrappedKey,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          var arg0 = cst_encode_list_prim_u_8_loose(seed);
+          var arg1 = cst_encode_String(purpose);
+          var arg2 = cst_encode_list_prim_u_8_loose(wrappedKey);
+          return wire.wire__crate__api__key_wrap__unwrap_key(arg0, arg1, arg2);
+        },
+        codec: DcoCodec(
+          decodeSuccessData: dco_decode_list_prim_u_8_strict,
+          decodeErrorData: dco_decode_String,
+        ),
+        constMeta: kCrateApiKeyWrapUnwrapKeyConstMeta,
+        argValues: [seed, purpose, wrappedKey],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeyWrapUnwrapKeyConstMeta => const TaskConstMeta(
+    debugName: "unwrap_key",
+    argNames: ["seed", "purpose", "wrappedKey"],
+  );
+
+  @override
+  Uint8List crateApiKeyWrapWrapKey({
+    required List<int> recipientPublicKey,
+    required String purpose,
+    required List<int> key,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          var arg0 = cst_encode_list_prim_u_8_loose(recipientPublicKey);
+          var arg1 = cst_encode_String(purpose);
+          var arg2 = cst_encode_list_prim_u_8_loose(key);
+          return wire.wire__crate__api__key_wrap__wrap_key(arg0, arg1, arg2);
+        },
+        codec: DcoCodec(
+          decodeSuccessData: dco_decode_list_prim_u_8_strict,
+          decodeErrorData: dco_decode_String,
+        ),
+        constMeta: kCrateApiKeyWrapWrapKeyConstMeta,
+        argValues: [recipientPublicKey, purpose, key],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeyWrapWrapKeyConstMeta => const TaskConstMeta(
+    debugName: "wrap_key",
+    argNames: ["recipientPublicKey", "purpose", "key"],
+  );
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_MlsCredential => wire

@@ -11,10 +11,13 @@ void keyCapabilities() {
       const ed25519 = 0x0807;
       const ecdsaP256 = 0x0403;
       const ecdsaP384 = 0x0503;
+      const mldsa44 = 0x0904;
       final suites = {
         defaultSuite: ed25519,
         MlsCiphersuite.mls128DhkemP256Aes128GcmSha256P256: ecdsaP256,
         MlsCiphersuite.mls192Mlkem1024Aes256GcmSha384P384: ecdsaP384,
+        MlsCiphersuite.mls128Mlkem768X25519Chacha20Poly1305Sha384Mldsa44:
+            mldsa44,
         // The post-quantum suite this package delegates to libcrux still
         // signs with Ed25519: only its KEM is new.
         MlsCiphersuite.mls256XwingChacha20Poly1305Sha256Ed25519: ed25519,

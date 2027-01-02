@@ -7,7 +7,7 @@ import 'package:test/test.dart';
 
 /// Marks the running test skipped when the native library does not execute
 /// [suite]; only a build with the `all-ciphersuites` Cargo feature runs more
-/// than suite 0x0001. Return from the test when this answers true.
+/// than 0x0001 and 0x0020. Return from the test when this answers true.
 bool skipUnlessSupported(MlsCiphersuite suite) {
   if (supportedCiphersuites().contains(suite)) return false;
   markTestSkipped('$suite needs a build with the all-ciphersuites feature');

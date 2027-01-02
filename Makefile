@@ -8,7 +8,7 @@
 # On Windows CI (Git Bash), use cmd to run fvm.bat from PATH:
 # Example: make build ARGS="--target x86_64-pc-windows-msvc" FVM="cmd //c fvm"
 
-.PHONY: help setup setup-fvm setup-rust-tools setup-frb-codegen setup-android setup-web setup-fuzz codegen regen build build-android build-ios build-web run-example-web test-example-wasm test-web fetch-web check-web verify-web verify-web-staged verify-web-release restore-web test-example test-example-ci test-example-web doctor drive-example build-example coverage-example create-consumer package-example-android package-example-ios package-example-macos verify-example-coverage verify-example-library test coverage analyze format format-check get clean version get-version check-new-openmls-version check-upstream-advisories check-exists-openmls-frb-release check-template-updates update-template check-targets check-msrv third-party-notices verify-third-party-notices verify-frb-pins verify-pub-limits verify-feature-graph verify-android-alignment verify-release-artifacts verify-library-loads actionlint rust-audit rust-deny rust-check rust-check-ios rust-test rust-clippy rust-clippy-web rust-doc rust-geiger fuzz fuzz-list fuzz-seed doc publish publish-dry-run rust-update update-changelog update-evidence release-frb release setup-repo-protections
+.PHONY: help setup setup-fvm setup-rust-tools setup-frb-codegen setup-android setup-web setup-fuzz codegen regen build build-android build-ios build-web run-example-web test-example-wasm test-web fetch-web check-web verify-web verify-web-staged verify-web-release restore-web test-example test-example-ci test-example-web doctor drive-example build-example coverage-example create-consumer package-example-android package-example-ios package-example-macos verify-example-coverage verify-example-library test go-interop coverage analyze format format-check get clean version get-version check-new-openmls-version check-upstream-advisories check-exists-openmls-frb-release check-template-updates update-template check-targets check-msrv third-party-notices verify-third-party-notices verify-frb-pins verify-pub-limits verify-feature-graph verify-android-alignment verify-release-artifacts verify-library-loads actionlint rust-audit rust-deny rust-check rust-check-ios rust-test rust-clippy rust-clippy-web rust-doc rust-geiger fuzz fuzz-list fuzz-seed doc publish publish-dry-run rust-update update-changelog update-evidence release-frb release setup-repo-protections
 
 # FVM command - can be overridden to provide full path on Windows CI
 FVM ?= fvm
@@ -148,6 +148,7 @@ help:
 	@echo "  DART QUALITY"
 	@echo "    make test                         - Run tests"
 	@echo "                                        Example: make test ARGS=\"test/openmls_test.dart\""
+	@echo "    make go-interop                   - Have Go open a key wrap this tree's library makes (needs Go)"
 	@echo "    make coverage                     - Run tests with coverage report"
 	@echo "    make analyze                      - Run static analysis"
 	@echo "                                        Example: make analyze ARGS=\"--fatal-infos\""
@@ -1275,6 +1276,14 @@ release:
 
 test:
 	$(FVM) dart test $(ARGS)
+
+# The key wrap and ML-DSA-44 against Go's standard library. The tests read
+# vectors Go made. Here Go opens a wrap the library of this tree has just made,
+# which no stored one can stand in for: a wrap is another one every time.
+go-interop: build
+	@mkdir -p build
+	$(FVM) dart run test/fixtures/go_interop/write_wrap.dart build/go_interop_wrap.hex
+	cd test/fixtures/go_interop && go vet . && go run . check "$(CURDIR)/build/go_interop_wrap.hex"
 
 # The number this prints is coverage of the code somebody in this repository
 # WROTE. Everything under lib/src/rust/ is emitted by `make codegen` — that is

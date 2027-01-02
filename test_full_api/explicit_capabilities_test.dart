@@ -123,6 +123,12 @@ void main() {
     });
   }
 
+  test('a list of both suites of the default build is accepted', () async {
+    final created = await createListing([0x0001, 0x0020]);
+    final leaf = await alice.groupOwnLeafNode(groupIdBytes: created.groupId);
+    expect(leaf.capabilities.ciphersuites, [0x0001, 0x0020]);
+  });
+
   test('a list of suites this build runs is accepted', () async {
     if (!supportedCiphersuites().contains(
       MlsCiphersuite.mls256DhkemP384Aes256GcmSha384P384,

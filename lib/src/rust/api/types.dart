@@ -6,17 +6,19 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `capabilities_to_native`, `ciphersuite_code_point`, `ciphersuite_from_code_point`, `ciphersuite_to_native`, `executed_ciphersuites`, `extension_from_mls`, `extension_to_mls`, `extensions_from_mls`, `external_senders_to_mls`, `is_default_extension_type`, `native_to_ciphersuite`, `require_executed_ciphersuite`, `require_executed_signature_scheme`, `suite_of_former_code_point`, `unsupported_ciphersuite`, `was_renumbered`, `wire_format_to_native`
+// These functions are ignored because they are not marked as `pub`: `capabilities_to_native`, `ciphersuite_code_point`, `ciphersuite_from_code_point`, `ciphersuite_to_native`, `executed_ciphersuites`, `extension_from_mls`, `extension_to_mls`, `extensions_from_mls`, `external_senders_to_mls`, `is_default_extension_type`, `native_to_ciphersuite`, `require_executed_ciphersuite`, `require_executed_signature_scheme`, `require_length`, `suite_of_former_code_point`, `unsupported_ciphersuite`, `was_renumbered`, `wire_format_to_native`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `KeyPackageOptions`, `LeafUses`, `MlsExternalSenderInfo`, `MlsGroupContextInfo`, `MlsLeafNodeInfo`, `MlsPendingProposalInfo`, `MlsSenderInfo`, `MlsSenderKind`, `StagedCommitInfo`, `StagedProposalInfo`, `WelcomeGroupInfoExtensions`, `WelcomeInspectResult`
 
 /// Returns every ciphersuite this build can execute.
 ///
 /// A build with the `all-ciphersuites` Cargo feature executes every
 /// `MlsCiphersuite`, most of them **experimental** post-quantum suites on
-/// provisional code points; without it, only the RFC 9420 mandatory-to-implement
-/// suite `mls128DhkemX25519Aes128GcmSha256Ed25519`. Every entry is covered by a
-/// full group-lifecycle test. A leaf node does not advertise them all: only the
-/// one it is for, unless `MlsCapabilities.ciphersuites` lists more.
+/// provisional code points; without it, two: the RFC 9420
+/// mandatory-to-implement `mls128DhkemX25519Aes128GcmSha256Ed25519` (0x0001)
+/// and the post-quantum `mls128Mlkem768X25519Chacha20Poly1305Sha384Mldsa44`
+/// (0x0020). Every entry is covered by a full group-lifecycle test. A leaf node
+/// does not advertise them all: only the one it is for, unless
+/// `MlsCapabilities.ciphersuites` lists more.
 List<MlsCiphersuite> supportedCiphersuites() =>
     RustLib.instance.api.crateApiTypesSupportedCiphersuites();
 

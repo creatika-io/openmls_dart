@@ -42,7 +42,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueNom,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.14.0-beta.2";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1374080895;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -446297201;
 
 // Section: executor
 
@@ -968,6 +968,70 @@ fn wire__crate__api__init__is_openmls_initialized_impl(
         },
     )
 }
+fn wire__crate__api__key_wrap__key_wrap_public_key_impl(
+    seed: impl CstDecode<Vec<u8>>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "key_wrap_public_key",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let api_seed = seed.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
+                let output_ok = crate::api::key_wrap::key_wrap_public_key(api_seed)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__keys__mldsa44_sign_impl(
+    private_key: impl CstDecode<Vec<u8>>,
+    message: impl CstDecode<Vec<u8>>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "mldsa44_sign",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let api_private_key = private_key.cst_decode();
+            let api_message = message.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
+                let output_ok = crate::api::keys::mldsa44_sign(api_private_key, api_message)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__keys__mldsa44_verify_impl(
+    public_key: impl CstDecode<Vec<u8>>,
+    message: impl CstDecode<Vec<u8>>,
+    signature: impl CstDecode<Vec<u8>>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "mldsa44_verify",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let api_public_key = public_key.cst_decode();
+            let api_message = message.cst_decode();
+            let api_signature = signature.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::keys::mldsa44_verify(
+                    api_public_key,
+                    api_message,
+                    api_signature,
+                ))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__config__mls_group_config_default_config_impl(
     ciphersuite: impl CstDecode<crate::api::types::MlsCiphersuite>,
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
@@ -1061,6 +1125,52 @@ fn wire__crate__api__types__supported_ciphersuites_impl(
         move || {
             transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::types::supported_ciphersuites())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__key_wrap__unwrap_key_impl(
+    seed: impl CstDecode<Vec<u8>>,
+    purpose: impl CstDecode<String>,
+    wrapped_key: impl CstDecode<Vec<u8>>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "unwrap_key",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let api_seed = seed.cst_decode();
+            let api_purpose = purpose.cst_decode();
+            let api_wrapped_key = wrapped_key.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
+                let output_ok =
+                    crate::api::key_wrap::unwrap_key(api_seed, api_purpose, api_wrapped_key)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__key_wrap__wrap_key_impl(
+    recipient_public_key: impl CstDecode<Vec<u8>>,
+    purpose: impl CstDecode<String>,
+    key: impl CstDecode<Vec<u8>>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "wrap_key",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let api_recipient_public_key = recipient_public_key.cst_decode();
+            let api_purpose = purpose.cst_decode();
+            let api_key = key.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
+                let output_ok =
+                    crate::api::key_wrap::wrap_key(api_recipient_public_key, api_purpose, api_key)?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -3271,6 +3381,30 @@ mod io {
     }
 
     #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_openmls_wire__crate__api__key_wrap__key_wrap_public_key(
+        seed: *mut wire_cst_list_prim_u_8_loose,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__key_wrap__key_wrap_public_key_impl(seed)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_openmls_wire__crate__api__keys__mldsa44_sign(
+        private_key: *mut wire_cst_list_prim_u_8_loose,
+        message: *mut wire_cst_list_prim_u_8_loose,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__keys__mldsa44_sign_impl(private_key, message)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_openmls_wire__crate__api__keys__mldsa44_verify(
+        public_key: *mut wire_cst_list_prim_u_8_loose,
+        message: *mut wire_cst_list_prim_u_8_loose,
+        signature: *mut wire_cst_list_prim_u_8_loose,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__keys__mldsa44_verify_impl(public_key, message, signature)
+    }
+
+    #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_openmls_wire__crate__api__config__mls_group_config_default_config(
         ciphersuite: i32,
     ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
@@ -3304,6 +3438,24 @@ mod io {
     pub extern "C" fn frbgen_openmls_wire__crate__api__types__supported_ciphersuites(
     ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
         wire__crate__api__types__supported_ciphersuites_impl()
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_openmls_wire__crate__api__key_wrap__unwrap_key(
+        seed: *mut wire_cst_list_prim_u_8_loose,
+        purpose: *mut wire_cst_list_prim_u_8_strict,
+        wrapped_key: *mut wire_cst_list_prim_u_8_loose,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__key_wrap__unwrap_key_impl(seed, purpose, wrapped_key)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_openmls_wire__crate__api__key_wrap__wrap_key(
+        recipient_public_key: *mut wire_cst_list_prim_u_8_loose,
+        purpose: *mut wire_cst_list_prim_u_8_strict,
+        key: *mut wire_cst_list_prim_u_8_loose,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__key_wrap__wrap_key_impl(recipient_public_key, purpose, key)
     }
 
     #[unsafe(no_mangle)]
@@ -4390,6 +4542,30 @@ mod web {
     }
 
     #[wasm_bindgen]
+    pub fn wire__crate__api__key_wrap__key_wrap_public_key(
+        seed: Box<[u8]>,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__key_wrap__key_wrap_public_key_impl(seed)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__keys__mldsa44_sign(
+        private_key: Box<[u8]>,
+        message: Box<[u8]>,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__keys__mldsa44_sign_impl(private_key, message)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__keys__mldsa44_verify(
+        public_key: Box<[u8]>,
+        message: Box<[u8]>,
+        signature: Box<[u8]>,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__keys__mldsa44_verify_impl(public_key, message, signature)
+    }
+
+    #[wasm_bindgen]
     pub fn wire__crate__api__config__mls_group_config_default_config(
         ciphersuite: i32,
     ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
@@ -4423,6 +4599,24 @@ mod web {
     pub fn wire__crate__api__types__supported_ciphersuites(
     ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
         wire__crate__api__types__supported_ciphersuites_impl()
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__key_wrap__unwrap_key(
+        seed: Box<[u8]>,
+        purpose: String,
+        wrapped_key: Box<[u8]>,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__key_wrap__unwrap_key_impl(seed, purpose, wrapped_key)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__key_wrap__wrap_key(
+        recipient_public_key: Box<[u8]>,
+        purpose: String,
+        key: Box<[u8]>,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__key_wrap__wrap_key_impl(recipient_public_key, purpose, key)
     }
 
     #[wasm_bindgen]

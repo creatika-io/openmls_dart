@@ -423,6 +423,7 @@ make fuzz ARGS="mls_message -- -max_total_time=60"  # Run a fuzz target
 ```bash
 make test                                # Run all tests
 make test ARGS="test/openmls_test.dart"  # Run specific test file
+make go-interop                          # Go opens a wrap this tree's library makes (needs Go)
 make coverage                            # Run tests with coverage report
 make analyze                             # Run static analysis
 make analyze ARGS="--fatal-infos"        # Strict analysis
@@ -864,7 +865,7 @@ This project uses a **snapshot pattern** for MLS storage (vs Wire's 18+ entity t
 | `rust/src/encrypted_db.rs` | EncryptedDb (SQLCipher native, IDB+AES-GCM WASM) |
 | `rust/src/web_upgrade.rs` | Opening the web database, and the upgrade of an earlier release's |
 | `rust/src/api/engine.rs` | MlsEngine (load → operate → commit cycle) |
-| `rust/src/mandatory_ciphersuite_crypto.rs` | Default crypto backend: RustCrypto restricted to suite 0x0001 |
+| `rust/src/default_ciphersuites_crypto.rs` | Default crypto backend: RustCrypto restricted to suites 0x0001 and 0x0020 |
 | `rust/src/hybrid_crypto.rs` | `all-ciphersuites` crypto backend (RustCrypto for classical suites; X-Wing PQ KEM → libcrux, lazy init) |
 
 ### Native vs WASM loading

@@ -525,8 +525,6 @@ pub struct FlexibleCommitOptions {
 // Conversion helpers
 // ═══════════════════════════════════════════════════════════════
 
-// Mapped through the code point because OpenMLS defines the post-quantum
-// `Ciphersuite` variants only in builds with `all-ciphersuites`.
 fn ciphersuite_code_point(cs: &MlsCiphersuite) -> u16 {
     match cs {
         MlsCiphersuite::Mls128DhkemX25519Aes128gcmSha256Ed25519 => 0x0001,
@@ -612,8 +610,7 @@ pub(crate) fn native_to_ciphersuite(cs: Ciphersuite) -> Result<MlsCiphersuite, S
 }
 
 /// The ciphersuites openmls 0.10 gave another code point, each with the one it
-/// had before. OpenMLS defines them only in builds with `all-ciphersuites`.
-#[cfg(feature = "all-ciphersuites")]
+/// had before.
 const FORMER_CODE_POINTS: [(u16, Ciphersuite); 8] = [
     (0x004F, Ciphersuite::MLS_128_MLKEM768X25519_AES128GCM_SHA256_Ed25519),
     (0x004E, Ciphersuite::MLS_128_MLKEM768X25519_AES256GCM_SHA384_Ed25519),
@@ -624,8 +621,6 @@ const FORMER_CODE_POINTS: [(u16, Ciphersuite); 8] = [
     (0x0042, Ciphersuite::MLS_192_MLKEM1024_AES256GCM_SHA384_P384),
     (0x0907, Ciphersuite::MLS_256_MLKEM1024_AES256GCM_SHA384_MLDSA87),
 ];
-#[cfg(not(feature = "all-ciphersuites"))]
-const FORMER_CODE_POINTS: [(u16, Ciphersuite); 0] = [];
 
 /// Whether openmls 0.10 gave `cs` another code point than it had before.
 pub(crate) fn was_renumbered(cs: Ciphersuite) -> bool {
@@ -637,6 +632,14 @@ pub(crate) fn was_renumbered(cs: Ciphersuite) -> bool {
 pub(crate) fn suite_of_former_code_point(on_the_wire: [u8; 2]) -> Option<Ciphersuite> {
     let former = u16::from_be_bytes(on_the_wire);
     FORMER_CODE_POINTS.iter().find(|(code_point, _)| *code_point == former).map(|(_, suite)| *suite)
+}
+
+pub(crate) fn require_length(what: &str, bytes: &[u8], expected: usize) -> Result<(), String> {
+    if bytes.len() == expected {
+        Ok(())
+    } else {
+        Err(format!("{what} must be {expected} bytes, got {}", bytes.len()))
+    }
 }
 
 pub(crate) fn wire_format_to_native(wf: &MlsWireFormatPolicy) -> WireFormatPolicy {
@@ -925,10 +928,12 @@ pub fn external_senders_extension(
 ///
 /// A build with the `all-ciphersuites` Cargo feature executes every
 /// `MlsCiphersuite`, most of them **experimental** post-quantum suites on
-/// provisional code points; without it, only the RFC 9420 mandatory-to-implement
-/// suite `mls128DhkemX25519Aes128GcmSha256Ed25519`. Every entry is covered by a
-/// full group-lifecycle test. A leaf node does not advertise them all: only the
-/// one it is for, unless `MlsCapabilities.ciphersuites` lists more.
+/// provisional code points; without it, two: the RFC 9420
+/// mandatory-to-implement `mls128DhkemX25519Aes128GcmSha256Ed25519` (0x0001)
+/// and the post-quantum `mls128Mlkem768X25519Chacha20Poly1305Sha384Mldsa44`
+/// (0x0020). Every entry is covered by a full group-lifecycle test. A leaf node
+/// does not advertise them all: only the one it is for, unless
+/// `MlsCapabilities.ciphersuites` lists more.
 // The tests are the `*_full_group_lifecycle` tests of the two crypto backends
 // and the per-suite loop in test_full_api/group_lifecycle_test.dart. Kept out
 // of the doc comment: FRB copies that

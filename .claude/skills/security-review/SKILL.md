@@ -11,7 +11,10 @@ Review code for security issues specific to this MLS protocol library.
 
 This library uses Flutter Rust Bridge (FRB) with OpenMLS (pure Rust):
 - **Memory safety** is handled by Rust (no manual FFI memory management)
-- **Cryptographic operations** run through `HybridCrypto` (`rust/src/hybrid_crypto.rs`):
+- **Cryptographic operations** of the default build run through
+  `DefaultCiphersuitesCrypto` (`rust/src/default_ciphersuites_crypto.rs`): RustCrypto,
+  refusing every suite but 0x0001 and 0x0020. With `all-ciphersuites` they run
+  through `HybridCrypto` (`rust/src/hybrid_crypto.rs`):
   all classical ciphersuites delegate to RustCrypto; only the experimental X-Wing
   PQ KEM (`HpkeKemType::XWingKemDraft6`) routes to `openmls_libcrux_crypto`
   (lazily initialized — classical suites never depend on libcrux)

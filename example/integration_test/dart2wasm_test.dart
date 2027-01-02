@@ -5,9 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openmls/openmls.dart';
 
+import 'capabilities/key_wrap.dart';
+import 'capabilities/signing.dart';
 import 'support/harness.dart';
-
-const ciphersuite = MlsCiphersuite.mls128DhkemX25519Aes128GcmSha256Ed25519;
 
 class Member {
   Member._(this.engine, this.identity, this.signerBytes, this.publicKey);
@@ -17,7 +17,7 @@ class Member {
   final Uint8List signerBytes;
   final Uint8List publicKey;
 
-  static Future<Member> create(String name) async {
+  static Future<Member> create(String name, MlsCiphersuite ciphersuite) async {
     final random = Random.secure();
     final storageKey = Uint8List.fromList(
       List.generate(32, (_) => random.nextInt(256)),
@@ -50,16 +50,26 @@ void main() => declareCapabilities(
         expect(kIsWasm, isTrue);
       });
     }
-    capability(
-      'an external joiner and the creator agree on the epoch secret',
-      _externalJoinerAgreesOnTheEpochSecret,
-    );
+    for (final ciphersuite in const [
+      MlsCiphersuite.mls128DhkemX25519Aes128GcmSha256Ed25519,
+      MlsCiphersuite.mls128Mlkem768X25519Chacha20Poly1305Sha384Mldsa44,
+    ]) {
+      capability(
+        '${ciphersuite.name}: an external joiner and the creator agree on the '
+        'epoch secret',
+        () => _externalJoinerAgreesOnTheEpochSecret(ciphersuite),
+      );
+    }
+    keyWrapCapabilities();
+    signingCapabilities();
   },
 );
 
-Future<void> _externalJoinerAgreesOnTheEpochSecret() async {
-  final alice = await Member.create('alice');
-  final bob = await Member.create('bob');
+Future<void> _externalJoinerAgreesOnTheEpochSecret(
+  MlsCiphersuite ciphersuite,
+) async {
+  final alice = await Member.create('alice', ciphersuite);
+  final bob = await Member.create('bob', ciphersuite);
   final defaults = MlsGroupConfig.defaultConfig(ciphersuite: ciphersuite);
   final config = MlsGroupConfig(
     ciphersuite: ciphersuite,

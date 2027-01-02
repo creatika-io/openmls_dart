@@ -4604,27 +4604,33 @@ mod executed_ciphersuite_tests {
     use crate::api::keys::{serialize_signer, MlsSignatureKeyPair};
     use futures::executor::block_on;
 
-    const SUITE: MlsCiphersuite = MlsCiphersuite::Mls128DhkemX25519Aes128gcmSha256Ed25519;
+    type Suite = fn() -> MlsCiphersuite;
+    const CLASSICAL: Suite = || MlsCiphersuite::Mls128DhkemX25519Aes128gcmSha256Ed25519;
+    const POST_QUANTUM: Suite =
+        || MlsCiphersuite::Mls128Mlkem768x25519Chacha20poly1305Sha384Mldsa44;
+    /// The suites of the default build, each with its code point.
+    const DEFAULT_SUITES: [(Suite, u16); 2] = [(CLASSICAL, 0x0001), (POST_QUANTUM, 0x0020)];
 
     struct Member {
+        suite: Suite,
         engine: MlsEngine,
         signer: Vec<u8>,
         public_key: Vec<u8>,
     }
 
     impl Member {
-        fn new() -> Self {
+        fn new(suite: Suite) -> Self {
             let engine = block_on(MlsEngine::create(":memory:".to_string(), vec![7; 32]))
                 .expect("engine opens");
-            let keys = MlsSignatureKeyPair::generate(SUITE).expect("signature key pair");
+            let keys = MlsSignatureKeyPair::generate(suite()).expect("signature key pair");
             let signer =
-                serialize_signer(SUITE, keys.private_key(), keys.public_key()).expect("signer");
-            Self { engine, signer, public_key: keys.public_key() }
+                serialize_signer(suite(), keys.private_key(), keys.public_key()).expect("signer");
+            Self { suite, engine, signer, public_key: keys.public_key() }
         }
 
         fn create_group(&self, capabilities: Option<MlsCapabilities>) -> Result<Vec<u8>, String> {
             block_on(self.engine.create_group_with_builder(
-                MlsGroupConfig::default_config(SUITE),
+                MlsGroupConfig::default_config((self.suite)()),
                 self.signer.clone(),
                 b"member".to_vec(),
                 self.public_key.clone(),
@@ -4636,6 +4642,27 @@ mod executed_ciphersuite_tests {
                 None,
             ))
             .map(|created| created.group_id)
+        }
+
+        fn join_from(&self, group_info: Vec<u8>) -> Result<ExternalJoinResult, String> {
+            block_on(self.engine.join_group_external_commit_v2(
+                MlsGroupConfig::default_config((self.suite)()),
+                group_info,
+                None,
+                self.signer.clone(),
+                b"joiner".to_vec(),
+                self.public_key.clone(),
+                None,
+                false,
+                None,
+                None,
+                None,
+            ))
+        }
+
+        fn group_info(&self, group_id: Vec<u8>) -> Vec<u8> {
+            block_on(self.engine.export_group_info(group_id, self.signer.clone()))
+                .expect("group info")
         }
 
         fn advertised_ciphersuites(&self, group_id: &[u8]) -> Vec<u16> {
@@ -4658,78 +4685,81 @@ mod executed_ciphersuite_tests {
 
     #[test]
     fn a_created_group_advertises_its_own_ciphersuite_alone() {
-        let alice = Member::new();
-        for capabilities in [None, Some(capabilities_listing(vec![]))] {
-            let group_id = alice.create_group(capabilities).expect("group is created");
-            assert_eq!(alice.advertised_ciphersuites(&group_id), [0x0001]);
+        for (suite, code_point) in DEFAULT_SUITES {
+            let alice = Member::new(suite);
+            for capabilities in [None, Some(capabilities_listing(vec![]))] {
+                let group_id = alice.create_group(capabilities).expect("group is created");
+                assert_eq!(alice.advertised_ciphersuites(&group_id), [code_point]);
+            }
         }
     }
 
     #[cfg(not(feature = "all-ciphersuites"))]
     #[test]
-    fn capabilities_naming_any_suite_but_the_mandatory_one_are_refused() {
-        let alice = Member::new();
-        for other in (0..=u16::MAX).filter(|&code_point| code_point != 0x0001) {
+    fn a_group_may_list_both_suites_of_the_build_and_no_other() {
+        for (suite, own) in DEFAULT_SUITES {
+            let alice = Member::new(suite);
             let refused = alice
-                .create_group(Some(capabilities_listing(vec![0x0001, other])))
+                .create_group(Some(capabilities_listing(vec![own, 0x0011])))
                 .expect_err("a suite this build does not run is refused");
-            assert!(refused.contains(&format!("{other:#06x}")), "{refused}");
+            assert!(refused.contains("0x0011"), "{refused}");
+            alice
+                .create_group(Some(capabilities_listing(vec![0x0001, 0x0020])))
+                .expect("both suites may be listed");
         }
-        alice
-            .create_group(Some(capabilities_listing(vec![0x0001])))
-            .expect("the mandatory suite may be listed");
     }
 
     #[test]
     fn a_self_update_keeps_advertising_its_own_ciphersuite_alone() {
-        let alice = Member::new();
-        let group_id = alice.create_group(None).expect("group is created");
-        block_on(alice.engine.flexible_commit(
-            group_id.clone(),
-            alice.signer.clone(),
-            FlexibleCommitOptions {
-                add_key_packages: vec![],
-                remove_indices: vec![],
-                force_self_update: true,
-                consume_pending_proposals: false,
-                group_context_extensions: None,
-                aad: None,
-                create_group_info: false,
-                use_ratchet_tree_extension: true,
-                keep_pending: false,
-                group_info_extensions: None,
-            },
-        ))
-        .expect("self update");
-        assert_eq!(alice.advertised_ciphersuites(&group_id), [0x0001]);
+        for (suite, code_point) in DEFAULT_SUITES {
+            let alice = Member::new(suite);
+            let group_id = alice.create_group(None).expect("group is created");
+            block_on(alice.engine.flexible_commit(
+                group_id.clone(),
+                alice.signer.clone(),
+                FlexibleCommitOptions {
+                    add_key_packages: vec![],
+                    remove_indices: vec![],
+                    force_self_update: true,
+                    consume_pending_proposals: false,
+                    group_context_extensions: None,
+                    aad: None,
+                    create_group_info: false,
+                    use_ratchet_tree_extension: true,
+                    keep_pending: false,
+                    group_info_extensions: None,
+                },
+            ))
+            .expect("self update");
+            assert_eq!(alice.advertised_ciphersuites(&group_id), [code_point]);
+        }
     }
 
     #[test]
     fn an_external_joiner_advertises_its_own_ciphersuite_alone() {
-        let alice = Member::new();
-        let bob = Member::new();
-        let group_id = alice.create_group(None).expect("group is created");
-        let group_info = block_on(
-            alice
-                .engine
-                .export_group_info(group_id, alice.signer.clone()),
-        )
-        .expect("group info");
-        let joined = block_on(bob.engine.join_group_external_commit_v2(
-            MlsGroupConfig::default_config(SUITE),
-            group_info,
-            None,
-            bob.signer.clone(),
-            b"bob".to_vec(),
-            bob.public_key.clone(),
-            None,
-            false,
-            None,
-            None,
-            None,
-        ))
-        .expect("bob joins");
-        assert_eq!(bob.advertised_ciphersuites(&joined.group_id), [0x0001]);
+        for (suite, code_point) in DEFAULT_SUITES {
+            let alice = Member::new(suite);
+            let bob = Member::new(suite);
+            let group_id = alice.create_group(None).expect("group is created");
+            let joined = bob.join_from(alice.group_info(group_id)).expect("bob joins");
+            assert_eq!(bob.advertised_ciphersuites(&joined.group_id), [code_point]);
+        }
+    }
+
+    #[test]
+    fn a_client_on_one_suite_cannot_join_a_group_on_the_other() {
+        for (of_the_group, of_the_joiner) in [(CLASSICAL, POST_QUANTUM), (POST_QUANTUM, CLASSICAL)]
+        {
+            let alice = Member::new(of_the_group);
+            let bob = Member::new(of_the_joiner);
+            let group_id = alice.create_group(None).expect("group is created");
+            let refused = bob
+                .join_from(alice.group_info(group_id.clone()))
+                .map(|_| ())
+                .expect_err("a signer of the other suite is refused");
+            assert!(refused.contains("make a signature key pair for that ciphersuite"), "{refused}");
+            block_on(bob.engine.group_epoch(group_id)).expect_err("nothing was stored");
+        }
     }
 
     /// A provider that executes every classical suite, standing in for an
@@ -4790,7 +4820,7 @@ mod executed_ciphersuite_tests {
     #[cfg(not(feature = "all-ciphersuites"))]
     #[test]
     fn a_stored_group_on_an_unexecuted_ciphersuite_is_refused_but_deletable() {
-        let alice = Member::new();
+        let alice = Member::new(CLASSICAL);
         let group_id = store_group_from_another_build(
             &alice.engine,
             Ciphersuite::MLS_128_DHKEMP256_AES128GCM_SHA256_P256,

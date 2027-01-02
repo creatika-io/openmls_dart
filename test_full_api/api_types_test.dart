@@ -36,15 +36,16 @@ void main() {
   });
 
   group('api/types', () {
-    test('supportedCiphersuites is every suite or only the mandatory one', () {
+    test('supportedCiphersuites is every suite or the two of the default', () {
       // Every MlsCiphersuite in a build with the `all-ciphersuites` Cargo
-      // feature; without it, only RFC 9420's mandatory-to-implement suite.
+      // feature; without it, 0x0001 and 0x0020.
       expect(
         supportedCiphersuites(),
         anyOf(
           unorderedEquals(MlsCiphersuite.values),
           equals(const [
             MlsCiphersuite.mls128DhkemX25519Aes128GcmSha256Ed25519,
+            MlsCiphersuite.mls128Mlkem768X25519Chacha20Poly1305Sha384Mldsa44,
           ]),
         ),
       );

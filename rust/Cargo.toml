@@ -37,13 +37,20 @@ parking_lot = "0.12"
 # which is a one-line wrapper over `self.public_group.group_context()`; both
 # `public_group()` and `GroupContext`'s accessors became public in 0.9.0, so
 # `api/engine.rs` calls that chain directly.
-openmls = "=0.10.0"
-openmls_rust_crypto = "0.7.0"
+openmls = { version = "=0.10.0", features = ["draft-ietf-mls-pq-ciphersuites"] }
+openmls_rust_crypto = { version = "0.7.0", features = ["draft-ietf-mls-pq-ciphersuites"] }
 # `test-utils`: this is *this* crate's feature, not openmls's — it is what makes
 # `SignatureKeyPair::private()` reachable (`api/keys.rs`), and it implies no
 # backtrace.
-openmls_basic_credential = { version = "0.7.0", features = ["test-utils"] }
-openmls_traits = "0.7.0"
+openmls_basic_credential = { version = "0.7.0", features = ["test-utils", "draft-ietf-mls-pq-ciphersuites"] }
+openmls_traits = { version = "0.7.0", features = ["draft-ietf-mls-pq-ciphersuites"] }
+# Declared for `zeroize`: openmls_rust_crypto and openmls_basic_credential bring
+# them and leave it off. With it a key and what is expanded from it are wiped on
+# drop, as Ed25519 and X25519 ones are. Move the versions together.
+aes-gcm = { version = "0.11", features = ["zeroize"] }
+chacha20poly1305 = { version = "0.11", features = ["zeroize"] }
+ml-dsa = { version = "0.1", features = ["zeroize"] }
+x-wing = { version = "0.1", features = ["zeroize"] }
 # libcrux-based provider: used for one ciphersuite, X-Wing (0x004D); everything
 # else stays on openmls_rust_crypto.
 #
@@ -57,16 +64,10 @@ openmls_traits = "0.7.0"
 openmls_libcrux_crypto = { version = "0.5.0", features = ["draft-ietf-mls-pq-ciphersuites", "legacy-pq-key-derivation"], optional = true }
 
 [features]
-# Without `all-ciphersuites` the build executes only RFC 9420's mandatory-to-implement suite 0x0001.
+# Without `all-ciphersuites` the build executes two suites: 0x0001 and the post-quantum 0x0020.
 default = []
-# Adds suites 0x0002, 0x0003, 0x0007 and the experimental post-quantum ones (X-Wing on libcrux).
-all-ciphersuites = [
-    "dep:openmls_libcrux_crypto",
-    "openmls/draft-ietf-mls-pq-ciphersuites",
-    "openmls_rust_crypto/draft-ietf-mls-pq-ciphersuites",
-    "openmls_basic_credential/draft-ietf-mls-pq-ciphersuites",
-    "openmls_traits/draft-ietf-mls-pq-ciphersuites",
-]
+# Adds 0x0002, 0x0003, 0x0007 and the other post-quantum suites (X-Wing on libcrux).
+all-ciphersuites = ["dep:openmls_libcrux_crypto"]
 # Exports the whole API, not only what the creatika app calls. FRB reads the API
 # through `cargo expand`, so the Dart bindings follow the features codegen saw:
 # `make codegen ARGS="--rust-features full-api"`.
@@ -93,12 +94,6 @@ rusqlite = { version = "0.44", features = ["bundled-sqlcipher-vendored-openssl"]
 rusqlite = { version = "0.44", features = ["bundled-sqlcipher"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-# The upgrade of a web database runs inside one IndexedDB transaction, which ends
-# as soon as its script waits for anything else, `crypto.subtle` included. So it
-# needs an AES-GCM that answers at once (`src/web_upgrade.rs`). The one
-# openmls_rust_crypto already brings: move the two together. `zeroize` wipes the
-# key schedule.
-aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc", "zeroize"] }
 # OpenMLS requires `js` feature for WASM: enables fluvio_wasm_timer for time access
 # Cargo merges features from [dependencies] and [target.*.dependencies]
 openmls = { version = "=0.10.0", features = ["js"] }

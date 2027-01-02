@@ -38,6 +38,7 @@ export 'src/openmls.dart';
 export 'src/rust/api/config.dart';
 export 'src/rust/api/credential.dart';
 export 'src/rust/api/engine.dart';
+export 'src/rust/api/key_wrap.dart';
 export 'src/rust/api/keys.dart';
 export 'src/rust/api/types.dart';
 export 'src/security/secure_bytes.dart';

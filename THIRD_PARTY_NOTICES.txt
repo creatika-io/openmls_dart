@@ -20,8 +20,8 @@ into LICENCE TEXTS. Where a crate ships no licence file, the canonical text of
 the licence it declares is supplied instead, referenced into CANONICAL LICENCE
 TEXTS. Identical texts are pooled rather than repeated.
 
-Crates listed: 221
-Distinct licence texts: 146
+Crates listed: 230
+Distinct licence texts: 151
 Canonical licence texts supplied: 6
 
 ==============================================================================
@@ -30,27 +30,27 @@ CRATES
 
 addr2line 0.27.1
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T57]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T58]
 
 adler2 2.0.1
   License: 0BSD OR MIT OR Apache-2.0
-  Texts:   LICENSE-0BSD [T30], LICENSE-APACHE [T23], LICENSE-MIT [T131]
+  Texts:   LICENSE-0BSD [T31], LICENSE-APACHE [T24], LICENSE-MIT [T136]
 
 aead 0.6.1
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T85]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T86]
 
 aes-gcm 0.11.1
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T84]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T85]
 
 aes 0.9.4
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T73]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T74]
 
 aho-corasick 1.1.5
   License: Unlicense OR MIT
-  Texts:   COPYING [T143], LICENSE-MIT [T135], UNLICENSE [T142]
+  Texts:   COPYING [T148], LICENSE-MIT [T140], UNLICENSE [T147]
 
 allo-isolate 0.1.27
   License: (not declared in crate manifest)
@@ -58,91 +58,91 @@ allo-isolate 0.1.27
 
 android_log-sys 0.3.2
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T25], LICENSE-MIT [T51]
+  Texts:   LICENSE-APACHE [T26], LICENSE-MIT [T52]
 
 android_logger 0.15.1
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T26], LICENSE-MIT [T52]
+  Texts:   LICENSE-APACHE [T27], LICENSE-MIT [T53]
 
 anyhow 1.0.105
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T136]
 
 atomic 0.5.3
   License: Apache-2.0/MIT
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T50]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T51]
 
 autocfg 1.5.2
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T68]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T69]
 
 backtrace 0.3.77
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T34]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T35]
 
 base16ct 1.0.0
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T36]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T37]
 
 base64ct 1.8.3
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T35]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T36]
 
 bindgen 0.73.2
   License: BSD-3-Clause
-  Texts:   LICENSE [T29]
+  Texts:   LICENSE [T30]
 
 bitflags 2.13.2
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T37]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T38]
 
 block-buffer 0.10.4
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T71]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T72]
 
 block-buffer 0.12.3
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T74]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T75]
 
 build-target 0.4.0
   License: MIT
-  Texts:   LICENSE [T125]
+  Texts:   LICENSE [T130]
 
 bumpalo 3.20.4
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T81]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T82]
 
 bytemuck 1.25.2
   License: Zlib OR Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T24], LICENSE-MIT [T118], LICENSE-ZLIB [T80]
+  Texts:   LICENSE-APACHE [T25], LICENSE-MIT [T123], LICENSE-ZLIB [T81]
 
 byteorder 1.5.1
   License: Unlicense OR MIT
-  Texts:   COPYING [T143], LICENSE-MIT [T135], UNLICENSE [T142]
+  Texts:   COPYING [T148], LICENSE-MIT [T140], UNLICENSE [T147]
 
 cc 1.15.0
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T34]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T35]
 
 cexpr 0.6.0
   License: Apache-2.0/MIT
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T1]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T1]
 
 cfg-if 1.0.5
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T34]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T35]
 
 chacha20 0.10.2
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T84]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T85]
 
 chacha20poly1305 0.11.0
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T84]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T85]
 
 cipher 0.5.3
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T60]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T61]
 
 clang-sys 1.9.1
   License: Apache-2.0
@@ -150,15 +150,15 @@ clang-sys 1.9.1
 
 cmov 0.5.4
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T6], LICENSE-MIT [T99]
+  Texts:   LICENSE-APACHE [T6], LICENSE-MIT [T101]
 
 console_error_panic_hook 0.1.7
   License: Apache-2.0/MIT
-  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T69]
+  Texts:   LICENSE-APACHE [T20], LICENSE-MIT [T70]
 
 const-oid 0.10.3
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T93]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T94]
 
 core-models 0.0.7
   License: Apache-2.0
@@ -167,11 +167,11 @@ core-models 0.0.7
 
 cpubits 0.1.1
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T100]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T102]
 
 cpufeatures 0.3.2
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T93]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T94]
 
 crabgrind 0.4.0
   License: MIT
@@ -180,117 +180,117 @@ crabgrind 0.4.0
 
 crossbeam-deque 0.8.8
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T139]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T144]
 
 crossbeam-epoch 0.9.21
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T139]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T144]
 
 crossbeam-utils 0.8.23
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T139]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T144]
 
 crypto-bigint 0.7.12
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T97]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T99]
 
 crypto-common 0.1.7
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T94]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T96]
 
 crypto-common 0.2.2
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T96]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T98]
 
 ctr 0.10.1
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T72]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T73]
 
 ctutils 0.4.9
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T6], LICENSE-MIT [T104]
+  Texts:   LICENSE-APACHE [T6], LICENSE-MIT [T107]
 
 curve25519-dalek-derive 0.1.1
   License: MIT/Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T136]
 
 curve25519-dalek 5.1.0
   License: BSD-3-Clause
-  Texts:   LICENSE [T59]
+  Texts:   LICENSE [T60]
 
 dart-sys 4.1.5
   License: MIT OR Apache-2.0
-  Texts:   dart-sdk/LICENSE [T108]
+  Texts:   dart-sdk/LICENSE [T112]
   Notice:  ships no licence file of its own; canonical Apache-2.0 text [C1]
   Source:  https://github.com/dart-sys/dart-sys
 
 dashmap 5.5.3
   License: MIT
-  Texts:   LICENSE [T117]
+  Texts:   LICENSE [T122]
 
 delegate-attr 0.3.1
   License: MIT
-  Texts:   LICENSE [T87]
+  Texts:   LICENSE [T88]
 
 der 0.8.3
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T93]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T94]
 
 digest 0.10.7
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T62]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T63]
 
 digest 0.11.3
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T67]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T68]
 
 ecdsa 0.17.1
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T13], LICENSE-MIT [T75]
+  Texts:   LICENSE-APACHE [T13], LICENSE-MIT [T76]
 
 ed25519-dalek 3.0.0
   License: BSD-3-Clause
-  Texts:   LICENSE [T65]
+  Texts:   LICENSE [T66]
 
 ed25519 3.0.0
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T13], LICENSE-MIT [T75]
+  Texts:   LICENSE-APACHE [T13], LICENSE-MIT [T76]
 
 either 1.19.0
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T41]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T42]
 
 elliptic-curve 0.14.3
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T92]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T93]
 
 env_filter 0.1.4
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T7], LICENSE-MIT [T106]
+  Texts:   LICENSE-APACHE [T7], LICENSE-MIT [T110]
 
 equivalent 1.0.3
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T55]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T56]
 
 fallible-iterator 0.3.0
   License: MIT/Apache-2.0
-  Texts:   LICENSE-APACHE [T7], LICENSE-MIT [T44]
+  Texts:   LICENSE-APACHE [T7], LICENSE-MIT [T45]
 
 fallible-streaming-iterator 0.1.9
   License: MIT/Apache-2.0
-  Texts:   LICENSE-APACHE [T7], LICENSE-MIT [T53]
+  Texts:   LICENSE-APACHE [T7], LICENSE-MIT [T54]
 
 ff 0.14.0
   License: MIT/Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T138]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T143]
 
 fiat-crypto 0.3.0
   License: MIT OR Apache-2.0 OR BSD-1-Clause
-  Texts:   LICENSE-APACHE [T132], LICENSE-BSD-1 [T133], LICENSE-MIT [T137]
+  Texts:   LICENSE-APACHE [T137], LICENSE-BSD-1 [T138], LICENSE-MIT [T142]
 
 find-msvc-tools 0.1.18
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T34]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T35]
 
 flutter_rust_bridge 2.14.0-beta.2
   License: MIT
@@ -304,79 +304,79 @@ flutter_rust_bridge_macros 2.14.0-beta.2
 
 foldhash 0.2.0
   License: Zlib
-  Texts:   LICENSE [T101]
+  Texts:   LICENSE [T103]
 
 futures-channel 0.3.34
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T11], LICENSE-MIT [T48]
+  Texts:   LICENSE-APACHE [T11], LICENSE-MIT [T49]
 
 futures-core 0.3.34
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T11], LICENSE-MIT [T48]
+  Texts:   LICENSE-APACHE [T11], LICENSE-MIT [T49]
 
 futures-executor 0.3.34
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T11], LICENSE-MIT [T48]
+  Texts:   LICENSE-APACHE [T11], LICENSE-MIT [T49]
 
 futures-io 0.3.34
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T11], LICENSE-MIT [T48]
+  Texts:   LICENSE-APACHE [T11], LICENSE-MIT [T49]
 
 futures-macro 0.3.34
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T11], LICENSE-MIT [T48]
+  Texts:   LICENSE-APACHE [T11], LICENSE-MIT [T49]
 
 futures-sink 0.3.34
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T11], LICENSE-MIT [T48]
+  Texts:   LICENSE-APACHE [T11], LICENSE-MIT [T49]
 
 futures-task 0.3.34
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T11], LICENSE-MIT [T48]
+  Texts:   LICENSE-APACHE [T11], LICENSE-MIT [T49]
 
 futures-util 0.3.34
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T11], LICENSE-MIT [T48]
+  Texts:   LICENSE-APACHE [T11], LICENSE-MIT [T49]
 
 futures 0.3.34
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T11], LICENSE-MIT [T48]
+  Texts:   LICENSE-APACHE [T11], LICENSE-MIT [T49]
 
 generic-array 0.14.7
   License: MIT
-  Texts:   LICENSE [T141]
+  Texts:   LICENSE [T146]
 
 getrandom 0.4.4
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T22], LICENSE-MIT [T78]
+  Texts:   LICENSE-APACHE [T23], LICENSE-MIT [T79]
 
 ghash 0.6.0
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T84]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T85]
 
 gimli 0.34.1
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T43]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T44]
 
 glob 0.3.4
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T37]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T38]
 
 group 0.14.0
   License: MIT/Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T136]
 
 hashbrown 0.14.5
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T49]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T50]
 
 hashbrown 0.17.2
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T49]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T50]
 
 hashlink 0.12.3
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T144]
+  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T149]
 
 hax-lib-macros-types 0.3.7
   License: Apache-2.0
@@ -407,19 +407,19 @@ hax-lib 0.4.2
 
 hermit-abi 0.5.3
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T136]
 
 hex 0.4.3
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T7], LICENSE-MIT [T33]
+  Texts:   LICENSE-APACHE [T7], LICENSE-MIT [T34]
 
 hkdf 0.13.0
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T45]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T46]
 
 hmac 0.13.0
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T62]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T63]
 
 hpke-rs-crypto 0.8.1
   License: MPL-2.0
@@ -438,39 +438,47 @@ hpke-rs 0.8.3
 
 hybrid-array 0.4.16
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T99]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T101]
 
 idb 0.6.5
   License: MIT/Apache-2.0
-  Texts:   LICENSE-APACHE [T6], LICENSE-MIT [T121]
+  Texts:   LICENSE-APACHE [T6], LICENSE-MIT [T126]
 
 indexmap 2.15.0
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T54]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T55]
 
 inout 0.2.6
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T98]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T100]
 
 itoa 1.0.19
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T136]
 
 js-sys 0.3.104
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T34]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T35]
 
 k256 0.14.0
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T90]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T91]
+
+keccak 0.2.4
+  License: Apache-2.0 OR MIT
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T78]
+
+kem 0.3.0
+  License: Apache-2.0 OR MIT
+  Texts:   LICENSE-APACHE [T117], LICENSE-MIT [T98]
 
 lazy_static 1.5.1
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T136]
 
 libc 0.2.192
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T107]
+  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T111]
 
 libcrux-intrinsics 0.0.11
   License: Apache-2.0
@@ -494,67 +502,79 @@ libcrux-traits 0.0.11
 
 libloading 0.8.9
   License: ISC
-  Texts:   LICENSE [T114]
+  Texts:   LICENSE [T119]
 
 libsqlite3-sys 0.41.0
   License: MIT
-  Texts:   LICENSE [T39]
+  Texts:   LICENSE [T40]
 
 lock_api 0.4.14
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T50]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T51]
 
 log 0.4.35
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T37]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T38]
 
 maybe-async 0.2.11
   License: MIT
-  Texts:   LICENSE [T86]
+  Texts:   LICENSE [T87]
 
 md-5 0.10.6
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T31]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T32]
 
 memchr 2.8.4
   License: Unlicense OR MIT
-  Texts:   COPYING [T143], LICENSE-MIT [T135], UNLICENSE [T142]
+  Texts:   COPYING [T148], LICENSE-MIT [T140], UNLICENSE [T147]
 
 minimal-lexical 0.2.1
   License: MIT/Apache-2.0
-  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T131], LICENSE.md [T130]
+  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T136], LICENSE.md [T135]
 
 miniz_oxide 0.9.1
   License: MIT OR Zlib OR Apache-2.0
-  Texts:   LICENSE [T127], LICENSE-APACHE.md [T2], LICENSE-MIT.md [T128], LICENSE-ZLIB.md [T109]
+  Texts:   LICENSE [T132], LICENSE-APACHE.md [T2], LICENSE-MIT.md [T133], LICENSE-ZLIB.md [T113]
+
+ml-dsa 0.1.3
+  License: Apache-2.0 OR MIT
+  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T104]
+
+ml-kem 0.3.8
+  License: Apache-2.0 OR MIT
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T105]
+
+module-lattice 0.2.7
+  License: Apache-2.0 OR MIT
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T105]
 
 nom 7.1.3
   License: MIT
-  Texts:   LICENSE [T40]
+  Texts:   LICENSE [T41]
 
 num-bigint 0.4.8
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T37]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T38]
 
 num-integer 0.1.47
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T37]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T38]
 
 num-traits 0.2.19
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T37]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T38]
 
 num_cpus 1.17.0
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T46]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T47]
 
 object 0.40.0
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T42]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T43]
 
 once_cell 1.21.4
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T136]
 
 openmls 0.10.0
   License: MIT
@@ -588,95 +608,95 @@ openmls_traits 0.7.0
 
 openssl-src 400.1.0+4.1.0
   License: MIT/Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T34], openssl/LICENSE.txt [T9]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T35], openssl/LICENSE.txt [T9]
 
 openssl-sys 0.9.119
   License: MIT
-  Texts:   LICENSE-MIT [T34]
+  Texts:   LICENSE-MIT [T35]
 
 oslog 0.2.0
   License: MIT
-  Texts:   LICENSE [T120]
+  Texts:   LICENSE [T125]
 
 p256 0.14.0
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T92]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T93]
 
 p384 0.14.0
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T88]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T89]
 
 parking_lot 0.12.5
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T50]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T51]
 
 parking_lot_core 0.9.12
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T50]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T51]
 
 pastey 0.2.4
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T136]
 
 pem-rfc7468 1.0.0
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T95]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T97]
 
 pin-project-lite 0.2.19
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T2], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T2], LICENSE-MIT [T136]
 
 pkcs8 0.11.0
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T93]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T94]
 
 pkg-config 0.3.34
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T34]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T35]
 
 poly1305 0.9.1
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T47]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T48]
 
 polyval 0.7.3
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T84]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T85]
 
 portable-atomic 1.15.0
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T2], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T2], LICENSE-MIT [T136]
 
 ppv-lite86 0.2.21
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T14], LICENSE-MIT [T82]
+  Texts:   LICENSE-APACHE [T14], LICENSE-MIT [T83]
 
 prettyplease 0.3.0
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T136]
 
 primefield 0.14.0
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T102]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T104]
 
 primeorder 0.14.0
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T89]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T90]
 
 proc-macro-error-attr2 2.0.0
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T15], LICENSE-MIT [T119]
+  Texts:   LICENSE-APACHE [T15], LICENSE-MIT [T124]
 
 proc-macro-error2 2.0.1
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T27], LICENSE-MIT [T119]
+  Texts:   LICENSE-APACHE [T28], LICENSE-MIT [T124]
 
 proc-macro2 1.0.107
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T136]
 
 quote 1.0.47
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T136]
 
 r-efi 7.2.0
   License: MIT OR Apache-2.0 OR LGPL-2.1-or-later
@@ -685,43 +705,43 @@ r-efi 7.2.0
 
 rand 0.10.5
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T20], LICENSE-MIT [T111]
+  Texts:   LICENSE-APACHE [T21], LICENSE-MIT [T115]
 
 rand_chacha 0.10.1
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T20], LICENSE-MIT [T111]
+  Texts:   LICENSE-APACHE [T21], LICENSE-MIT [T115]
 
 rand_core 0.10.1
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T21], LICENSE-MIT [T76]
+  Texts:   LICENSE-APACHE [T22], LICENSE-MIT [T77]
 
 rayon-core 1.13.0
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T32]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T33]
 
 rayon 1.12.0
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T32]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T33]
 
 redox_syscall 0.5.18
   License: MIT
-  Texts:   LICENSE [T64]
+  Texts:   LICENSE [T65]
 
 regex-automata 0.4.19
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T37]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T38]
 
 regex-syntax 0.8.12
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T37], src/unicode_tables/LICENSE-UNICODE [T146]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T38], src/unicode_tables/LICENSE-UNICODE [T151]
 
 regex 1.13.2
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T37]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T38]
 
 rfc6979 0.6.0
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T13], LICENSE-MIT [T75]
+  Texts:   LICENSE-APACHE [T13], LICENSE-MIT [T76]
 
 rsqlite-vfs 0.2.0
   License: MIT
@@ -730,211 +750,227 @@ rsqlite-vfs 0.2.0
 
 rusqlite 0.44.0
   License: MIT
-  Texts:   LICENSE [T39]
+  Texts:   LICENSE [T40]
 
 rustc-demangle 0.1.28
   License: MIT/Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T34]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T35]
 
 rustc-hash 2.1.5
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T136]
 
 rustc_version 0.4.1
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T50]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T51]
 
 rustversion 1.0.23
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T136]
 
 scopeguard 1.2.0
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T58]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T59]
 
 sec1 0.8.1
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T97]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T99]
 
 semver 1.0.28
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T136]
 
 serde 1.0.230
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T136]
 
 serde_bytes 0.11.19
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T136]
 
 serde_core 1.0.230
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T136]
 
 serde_derive 1.0.230
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T136]
 
 serde_json 1.0.157
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T136]
 
 sha2 0.11.3
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T61]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T62]
+
+sha3 0.12.0
+  License: MIT OR Apache-2.0
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T95]
+
+shake 0.1.0
+  License: MIT OR Apache-2.0
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T109]
 
 shlex 2.0.1
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T110], LICENSE-MIT [T136]
+  Texts:   LICENSE-APACHE [T114], LICENSE-MIT [T141]
 
 signature 3.0.0
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T75]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T76]
 
 slab 0.4.12
   License: MIT
-  Texts:   LICENSE [T79]
+  Texts:   LICENSE [T80]
 
 smallvec 1.16.7
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T70]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T71]
 
 spki 0.8.1
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T97]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T99]
+
+sponge-cursor 0.1.0
+  License: MIT OR Apache-2.0
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T109]
 
 sqlcipher-src 421.0.0+sqlcipher-4.21.0-sqlite-3.54.1-libtomcrypt-1.18.2
   License: MIT AND BSD-3-Clause AND blessing AND WTFPL
-  Texts:   LICENSE [T124], sqlcipher/LICENSE-libtomcrypt [T115], sqlcipher/LICENSE-sqlcipher [T103]
+  Texts:   LICENSE [T129], sqlcipher/LICENSE-libtomcrypt [T120], sqlcipher/LICENSE-sqlcipher [T106]
 
 sqlcipher-src 422.0.0+sqlcipher-4.22.0-sqlite-3.55.0-libtomcrypt-1.18.2
   License: MIT AND BSD-3-Clause AND blessing AND WTFPL
-  Texts:   LICENSE [T124], sqlcipher/LICENSE-libtomcrypt [T115], sqlcipher/LICENSE-sqlcipher [T103]
+  Texts:   LICENSE [T129], sqlcipher/LICENSE-libtomcrypt [T120], sqlcipher/LICENSE-sqlcipher [T106]
 
 sqlite-wasm-rs 0.7.1
   License: MIT
-  Texts:   LICENSE [T123]
+  Texts:   LICENSE [T128]
 
 subtle 2.6.1
   License: BSD-3-Clause
-  Texts:   LICENSE [T56]
+  Texts:   LICENSE [T57]
 
 syn 2.0.119
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T136]
 
 syn 3.0.10
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T136]
 
 thiserror-impl 2.0.24
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T136]
 
 thiserror 2.0.24
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T131]
+  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T136]
 
 threadpool 1.8.1
   License: MIT/Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T37]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T38]
 
 tls_codec 0.5.0
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T91]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T92]
 
 tls_codec_derive 0.5.0
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T91]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T92]
 
 tokio 1.55.0
   License: MIT
-  Texts:   LICENSE [T126]
+  Texts:   LICENSE [T131]
 
 typenum 1.20.1
   License: MIT OR Apache-2.0
-  Texts:   LICENSE [T129], LICENSE-APACHE [T12], LICENSE-MIT [T134]
+  Texts:   LICENSE [T134], LICENSE-APACHE [T12], LICENSE-MIT [T139]
 
 unicode-ident 1.0.27
   License: (MIT OR Apache-2.0) AND Unicode-3.0
-  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T131], LICENSE-UNICODE [T145]
+  Texts:   LICENSE-APACHE [T10], LICENSE-MIT [T136], LICENSE-UNICODE [T150]
 
 universal-hash 0.6.1
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T83]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T84]
 
 uuid 1.30.0
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T38]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T39]
 
 vcpkg 0.2.15
   License: MIT/Apache-2.0
-  Texts:   LICENSE-APACHE [T28], LICENSE-MIT [T63]
+  Texts:   LICENSE-APACHE [T29], LICENSE-MIT [T64]
 
 version_check 0.9.5
   License: MIT/Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T140]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T145]
 
 wasm-bindgen-futures 0.4.77
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T34]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T35]
 
 wasm-bindgen-macro-support 0.2.127
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T34]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T35]
 
 wasm-bindgen-macro 0.2.127
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T34]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T35]
 
 wasm-bindgen-shared 0.2.127
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T34]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T35]
 
 wasm-bindgen 0.2.127
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T34]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T35]
 
 web-sys 0.3.104
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T16], LICENSE-MIT [T34]
+  Texts:   LICENSE-APACHE [T17], LICENSE-MIT [T35]
 
 web-time 1.1.0
   License: MIT OR Apache-2.0
-  Texts:   LICENSE-APACHE [T5], LICENSE-MIT [T122]
+  Texts:   LICENSE-APACHE [T5], LICENSE-MIT [T127]
 
 windows-link 0.2.1
   License: MIT OR Apache-2.0
-  Texts:   license-apache-2.0 [T3], license-mit [T116]
+  Texts:   license-apache-2.0 [T3], license-mit [T121]
 
 wnaf 0.14.1
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T18], LICENSE-MIT [T105]
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T108]
+
+x-wing 0.1.1
+  License: Apache-2.0 OR MIT
+  Texts:   LICENSE-APACHE [T19], LICENSE-MIT [T105]
 
 x25519-dalek 3.0.0
   License: BSD-3-Clause
-  Texts:   LICENSE [T66]
+  Texts:   LICENSE [T67]
 
 zerocopy-derive 0.8.66
   License: BSD-2-Clause OR Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T4], LICENSE-BSD [T112], LICENSE-MIT [T113]
+  Texts:   LICENSE-APACHE [T4], LICENSE-BSD [T116], LICENSE-MIT [T118]
 
 zerocopy 0.8.66
   License: BSD-2-Clause OR Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T4], LICENSE-BSD [T112], LICENSE-MIT [T113]
+  Texts:   LICENSE-APACHE [T4], LICENSE-BSD [T116], LICENSE-MIT [T118]
 
 zeroize 1.9.2
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T6], LICENSE-MIT [T77]
+  Texts:   LICENSE-APACHE [T6], LICENSE-MIT [T78]
 
 zeroize_derive 1.5.0
   License: Apache-2.0 OR MIT
-  Texts:   LICENSE-APACHE [T6], LICENSE-MIT [T84]
+  Texts:   LICENSE-APACHE [T6], LICENSE-MIT [T85]
 
 zmij 1.0.23
   License: MIT
-  Texts:   LICENSE-MIT [T131]
+  Texts:   LICENSE-MIT [T136]
 
 ==============================================================================
 LICENCE TEXTS
@@ -3860,7 +3896,216 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-[T16] referenced by 56 crate(s)
+[T16] referenced by 1 crate(s)
+------------------------------------------------------------------------------
+
+Crates:
+  ml-dsa@0.1.3
+
+Apache License
+                        Version 2.0, January 2004
+                     http://www.apache.org/licenses/
+
+TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+1. Definitions.
+
+   "License" shall mean the terms and conditions for use, reproduction,
+   and distribution as defined by Sections 1 through 9 of this document.
+
+   "Licensor" shall mean the copyright owner or entity authorized by
+   the copyright owner that is granting the License.
+
+   "Legal Entity" shall mean the union of the acting entity and all
+   other entities that control, are controlled by, or are under common
+   control with that entity. For the purposes of this definition,
+   "control" means (i) the power, direct or indirect, to cause the
+   direction or management of such entity, whether by contract or
+   otherwise, or (ii) ownership of fifty percent (50%) or more of the
+   outstanding shares, or (iii) beneficial ownership of such entity.
+
+   "You" (or "Your") shall mean an individual or Legal Entity
+   exercising permissions granted by this License.
+
+   "Source" form shall mean the preferred form for making modifications,
+   including but not limited to software source code, documentation
+   source, and configuration files.
+
+   "Object" form shall mean any form resulting from mechanical
+   transformation or translation of a Source form, including but
+   not limited to compiled object code, generated documentation,
+   and conversions to other media types.
+
+   "Work" shall mean the work of authorship, whether in Source or
+   Object form, made available under the License, as indicated by a
+   copyright notice that is included in or attached to the work
+   (an example is provided in the Appendix below).
+
+   "Derivative Works" shall mean any work, whether in Source or Object
+   form, that is based on (or derived from) the Work and for which the
+   editorial revisions, annotations, elaborations, or other modifications
+   represent, as a whole, an original work of authorship. For the purposes
+   of this License, Derivative Works shall not include works that remain
+   separable from, or merely link (or bind by name) to the interfaces of,
+   the Work and Derivative Works thereof.
+
+   "Contribution" shall mean any work of authorship, including
+   the original version of the Work and any modifications or additions
+   to that Work or Derivative Works thereof, that is intentionally
+   submitted to Licensor for inclusion in the Work by the copyright owner
+   or by an individual or Legal Entity authorized to submit on behalf of
+   the copyright owner. For the purposes of this definition, "submitted"
+   means any form of electronic, verbal, or written communication sent
+   to the Licensor or its representatives, including but not limited to
+   communication on electronic mailing lists, source code control systems,
+   and issue tracking systems that are managed by, or on behalf of, the
+   Licensor for the purpose of discussing and improving the Work, but
+   excluding communication that is conspicuously marked or otherwise
+   designated in writing by the copyright owner as "Not a Contribution."
+
+   "Contributor" shall mean Licensor and any individual or Legal Entity
+   on behalf of whom a Contribution has been received by Licensor and
+   subsequently incorporated within the Work.
+
+2. Grant of Copyright License. Subject to the terms and conditions of
+   this License, each Contributor hereby grants to You a perpetual,
+   worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+   copyright license to reproduce, prepare Derivative Works of,
+   publicly display, publicly perform, sublicense, and distribute the
+   Work and such Derivative Works in Source or Object form.
+
+3. Grant of Patent License. Subject to the terms and conditions of
+   this License, each Contributor hereby grants to You a perpetual,
+   worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+   (except as stated in this section) patent license to make, have made,
+   use, offer to sell, sell, import, and otherwise transfer the Work,
+   where such license applies only to those patent claims licensable
+   by such Contributor that are necessarily infringed by their
+   Contribution(s) alone or by combination of their Contribution(s)
+   with the Work to which such Contribution(s) was submitted. If You
+   institute patent litigation against any entity (including a
+   cross-claim or counterclaim in a lawsuit) alleging that the Work
+   or a Contribution incorporated within the Work constitutes direct
+   or contributory patent infringement, then any patent licenses
+   granted to You under this License for that Work shall terminate
+   as of the date such litigation is filed.
+
+4. Redistribution. You may reproduce and distribute copies of the
+   Work or Derivative Works thereof in any medium, with or without
+   modifications, and in Source or Object form, provided that You
+   meet the following conditions:
+
+   (a) You must give any other recipients of the Work or
+       Derivative Works a copy of this License; and
+
+   (b) You must cause any modified files to carry prominent notices
+       stating that You changed the files; and
+
+   (c) You must retain, in the Source form of any Derivative Works
+       that You distribute, all copyright, patent, trademark, and
+       attribution notices from the Source form of the Work,
+       excluding those notices that do not pertain to any part of
+       the Derivative Works; and
+
+   (d) If the Work includes a "NOTICE" text file as part of its
+       distribution, then any Derivative Works that You distribute must
+       include a readable copy of the attribution notices contained
+       within such NOTICE file, excluding those notices that do not
+       pertain to any part of the Derivative Works, in at least one
+       of the following places: within a NOTICE text file distributed
+       as part of the Derivative Works; within the Source form or
+       documentation, if provided along with the Derivative Works; or,
+       within a display generated by the Derivative Works, if and
+       wherever such third-party notices normally appear. The contents
+       of the NOTICE file are for informational purposes only and
+       do not modify the License. You may add Your own attribution
+       notices within Derivative Works that You distribute, alongside
+       or as an addendum to the NOTICE text from the Work, provided
+       that such additional attribution notices cannot be construed
+       as modifying the License.
+
+   You may add Your own copyright statement to Your modifications and
+   may provide additional or different license terms and conditions
+   for use, reproduction, or distribution of Your modifications, or
+   for any such Derivative Works as a whole, provided Your use,
+   reproduction, and distribution of the Work otherwise complies with
+   the conditions stated in this License.
+
+5. Submission of Contributions. Unless You explicitly state otherwise,
+   any Contribution intentionally submitted for inclusion in the Work
+   by You to the Licensor shall be under the terms and conditions of
+   this License, without any additional terms or conditions.
+   Notwithstanding the above, nothing herein shall supersede or modify
+   the terms of any separate license agreement you may have executed
+   with Licensor regarding such Contributions.
+
+6. Trademarks. This License does not grant permission to use the trade
+   names, trademarks, service marks, or product names of the Licensor,
+   except as required for reasonable and customary use in describing the
+   origin of the Work and reproducing the content of the NOTICE file.
+
+7. Disclaimer of Warranty. Unless required by applicable law or
+   agreed to in writing, Licensor provides the Work (and each
+   Contributor provides its Contributions) on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+   implied, including, without limitation, any warranties or conditions
+   of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+   PARTICULAR PURPOSE. You are solely responsible for determining the
+   appropriateness of using or redistributing the Work and assume any
+   risks associated with Your exercise of permissions under this License.
+
+8. Limitation of Liability. In no event and under no legal theory,
+   whether in tort (including negligence), contract, or otherwise,
+   unless required by applicable law (such as deliberate and grossly
+   negligent acts) or agreed to in writing, shall any Contributor be
+   liable to You for damages, including any direct, indirect, special,
+   incidental, or consequential damages of any character arising as a
+   result of this License or out of the use or inability to use the
+   Work (including but not limited to damages for loss of goodwill,
+   work stoppage, computer failure or malfunction, or any and all
+   other commercial damages or losses), even if such Contributor
+   has been advised of the possibility of such damages.
+
+9. Accepting Warranty or Additional Liability. While redistributing
+   the Work or Derivative Works thereof, You may choose to offer,
+   and charge a fee for, acceptance of support, warranty, indemnity,
+   or other liability obligations and/or rights consistent with this
+   License. However, in accepting such obligations, You may act only
+   on Your own behalf and on Your sole responsibility, not on behalf
+   of any other Contributor, and only if You agree to indemnify,
+   defend, and hold each Contributor harmless for any liability
+   incurred by, or claims asserted against, such Contributor by reason
+   of your accepting any such warranty or additional liability.
+
+END OF TERMS AND CONDITIONS
+
+APPENDIX: How to apply the Apache License to your work.
+
+   To apply the Apache License to your work, attach the following
+   boilerplate notice, with the fields enclosed by brackets "[]"
+   replaced with your own identifying information. (Don't include
+   the brackets!)  The text should be enclosed in the appropriate
+   comment syntax for the file format. We also recommend that a
+   file or class name and description of purpose be included on the
+   same "printed page" as the copyright notice for easier
+   identification within third-party archives.
+
+Copyright 2024 Trail of Bits
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+------------------------------------------------------------------------------
+[T17] referenced by 56 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -4124,7 +4369,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-[T17] referenced by 2 crate(s)
+[T18] referenced by 2 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -4334,7 +4579,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-[T18] referenced by 44 crate(s)
+[T19] referenced by 51 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -4365,7 +4610,10 @@ Crates:
   hybrid-array@0.4.16
   inout@0.2.6
   k256@0.14.0
+  keccak@0.2.4
   md-5@0.10.6
+  ml-kem@0.3.8
+  module-lattice@0.2.7
   p256@0.14.0
   p384@0.14.0
   pem-rfc7468@1.0.0
@@ -4376,12 +4624,16 @@ Crates:
   primeorder@0.14.0
   sec1@0.8.1
   sha2@0.11.3
+  sha3@0.12.0
+  shake@0.1.0
   signature@3.0.0
   spki@0.8.1
+  sponge-cursor@0.1.0
   tls_codec@0.5.0
   tls_codec_derive@0.5.0
   universal-hash@0.6.1
   wnaf@0.14.1
+  x-wing@0.1.1
 
 Apache License
                         Version 2.0, January 2004
@@ -4586,7 +4838,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-[T19] referenced by 1 crate(s)
+[T20] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -4795,7 +5047,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-[T20] referenced by 2 crate(s)
+[T21] referenced by 2 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -4980,7 +5232,7 @@ TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
 END OF TERMS AND CONDITIONS
 
 ------------------------------------------------------------------------------
-[T21] referenced by 1 crate(s)
+[T22] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -5175,7 +5427,7 @@ APPENDIX: How to apply the Apache License to your work.
    identification within third-party archives.
 
 ------------------------------------------------------------------------------
-[T22] referenced by 1 crate(s)
+[T23] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -5384,7 +5636,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-[T23] referenced by 1 crate(s)
+[T24] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -5593,7 +5845,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-[T24] referenced by 1 crate(s)
+[T25] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -5662,7 +5914,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-[T25] referenced by 1 crate(s)
+[T26] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -5871,7 +6123,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-[T26] referenced by 1 crate(s)
+[T27] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -6080,7 +6332,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-[T27] referenced by 1 crate(s)
+[T28] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -6289,7 +6541,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-[T28] referenced by 1 crate(s)
+[T29] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -6498,7 +6750,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-[T29] referenced by 1 crate(s)
+[T30] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -6535,7 +6787,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-[T30] referenced by 1 crate(s)
+[T31] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -6555,7 +6807,7 @@ AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
 OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T31] referenced by 1 crate(s)
+[T32] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -6590,7 +6842,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T32] referenced by 2 crate(s)
+[T33] referenced by 2 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -6624,7 +6876,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T33] referenced by 1 crate(s)
+[T34] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -6652,7 +6904,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T34] referenced by 15 crate(s)
+[T35] referenced by 15 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -6699,7 +6951,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T35] referenced by 1 crate(s)
+[T36] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -6733,7 +6985,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T36] referenced by 1 crate(s)
+[T37] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -6767,7 +7019,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T37] referenced by 10 crate(s)
+[T38] referenced by 10 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -6809,7 +7061,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T38] referenced by 1 crate(s)
+[T39] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -6843,7 +7095,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T39] referenced by 2 crate(s)
+[T40] referenced by 2 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -6871,7 +7123,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T40] referenced by 1 crate(s)
+[T41] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -6899,7 +7151,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T41] referenced by 1 crate(s)
+[T42] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -6932,7 +7184,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T42] referenced by 1 crate(s)
+[T43] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -6965,7 +7217,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T43] referenced by 1 crate(s)
+[T44] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -6998,7 +7250,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T44] referenced by 1 crate(s)
+[T45] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7025,7 +7277,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T45] referenced by 1 crate(s)
+[T46] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7059,7 +7311,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T46] referenced by 1 crate(s)
+[T47] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7086,7 +7338,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T47] referenced by 1 crate(s)
+[T48] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7119,7 +7371,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T48] referenced by 9 crate(s)
+[T49] referenced by 9 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7161,7 +7413,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T49] referenced by 2 crate(s)
+[T50] referenced by 2 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7195,7 +7447,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T50] referenced by 5 crate(s)
+[T51] referenced by 5 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7232,7 +7484,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T51] referenced by 1 crate(s)
+[T52] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7259,7 +7511,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T52] referenced by 1 crate(s)
+[T53] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7286,7 +7538,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T53] referenced by 1 crate(s)
+[T54] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7313,7 +7565,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T54] referenced by 1 crate(s)
+[T55] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7346,7 +7598,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T55] referenced by 1 crate(s)
+[T56] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7379,7 +7631,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T56] referenced by 1 crate(s)
+[T57] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7416,7 +7668,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-[T57] referenced by 1 crate(s)
+[T58] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7449,7 +7701,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T58] referenced by 1 crate(s)
+[T59] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7482,7 +7734,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T59] referenced by 1 crate(s)
+[T60] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7520,7 +7772,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-[T60] referenced by 1 crate(s)
+[T61] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7553,7 +7805,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T61] referenced by 1 crate(s)
+[T62] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7589,7 +7841,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T62] referenced by 2 crate(s)
+[T63] referenced by 2 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7623,7 +7875,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T63] referenced by 1 crate(s)
+[T64] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7656,7 +7908,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T64] referenced by 1 crate(s)
+[T65] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7686,7 +7938,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T65] referenced by 1 crate(s)
+[T66] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7722,7 +7974,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-[T66] referenced by 1 crate(s)
+[T67] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7759,7 +8011,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-[T67] referenced by 1 crate(s)
+[T68] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7793,7 +8045,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T68] referenced by 1 crate(s)
+[T69] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7826,7 +8078,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T69] referenced by 1 crate(s)
+[T70] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7859,7 +8111,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T70] referenced by 1 crate(s)
+[T71] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7892,7 +8144,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T71] referenced by 1 crate(s)
+[T72] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7925,7 +8177,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T72] referenced by 1 crate(s)
+[T73] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7959,7 +8211,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T73] referenced by 1 crate(s)
+[T74] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -7993,7 +8245,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T74] referenced by 1 crate(s)
+[T75] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8026,7 +8278,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T75] referenced by 4 crate(s)
+[T76] referenced by 4 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8062,7 +8314,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T76] referenced by 1 crate(s)
+[T77] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8095,10 +8347,11 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T77] referenced by 1 crate(s)
+[T78] referenced by 2 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
+  keccak@0.2.4
   zeroize@1.9.2
 
 Copyright (c) 2018-2026 The RustCrypto Project Developers
@@ -8128,7 +8381,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T78] referenced by 1 crate(s)
+[T79] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8162,7 +8415,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T79] referenced by 1 crate(s)
+[T80] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8195,7 +8448,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T80] referenced by 1 crate(s)
+[T81] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8214,7 +8467,7 @@ Permission is granted to anyone to use this software for any purpose, including 
 3. This notice may not be removed or altered from any source distribution.
 
 ------------------------------------------------------------------------------
-[T81] referenced by 1 crate(s)
+[T82] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8247,7 +8500,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T82] referenced by 1 crate(s)
+[T83] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8280,7 +8533,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T83] referenced by 1 crate(s)
+[T84] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8313,7 +8566,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T84] referenced by 6 crate(s)
+[T85] referenced by 6 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8351,7 +8604,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T85] referenced by 1 crate(s)
+[T86] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8385,7 +8638,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T86] referenced by 1 crate(s)
+[T87] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8412,7 +8665,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T87] referenced by 1 crate(s)
+[T88] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8445,7 +8698,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T88] referenced by 1 crate(s)
+[T89] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8478,7 +8731,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T89] referenced by 1 crate(s)
+[T90] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8511,7 +8764,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T90] referenced by 1 crate(s)
+[T91] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8544,7 +8797,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T91] referenced by 2 crate(s)
+[T92] referenced by 2 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8578,7 +8831,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T92] referenced by 2 crate(s)
+[T93] referenced by 2 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8612,7 +8865,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T93] referenced by 4 crate(s)
+[T94] referenced by 4 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8648,7 +8901,44 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T94] referenced by 1 crate(s)
+[T95] referenced by 1 crate(s)
+------------------------------------------------------------------------------
+
+Crates:
+  sha3@0.12.0
+
+Copyright (c) 2020-2026 The RustCrypto Project Developers
+Copyright (c) 2016-2023 Artyom Pavlov, Marek Kotewicz
+Copyright (c) 2014 Sébastien Martini
+Copyright (c) 2009-2013 Mozilla Foundation
+Copyright (c) 2006-2009 Graydon Hoare
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+------------------------------------------------------------------------------
+[T96] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8681,7 +8971,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T95] referenced by 1 crate(s)
+[T97] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8714,11 +9004,12 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T96] referenced by 1 crate(s)
+[T98] referenced by 2 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
   crypto-common@0.2.2
+  kem@0.3.0
 
 Copyright (c) 2021-2026 RustCrypto Developers
 
@@ -8747,7 +9038,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T97] referenced by 3 crate(s)
+[T99] referenced by 3 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8782,7 +9073,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T98] referenced by 1 crate(s)
+[T100] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8816,7 +9107,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T99] referenced by 2 crate(s)
+[T101] referenced by 2 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8850,7 +9141,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T100] referenced by 1 crate(s)
+[T102] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8883,7 +9174,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T101] referenced by 1 crate(s)
+[T103] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8910,10 +9201,11 @@ the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 
 ------------------------------------------------------------------------------
-[T102] referenced by 1 crate(s)
+[T104] referenced by 2 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
+  ml-dsa@0.1.3
   primefield@0.14.0
 
 Copyright (c) 2024-2026 RustCrypto Developers
@@ -8943,7 +9235,36 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T103] referenced by 2 crate(s)
+[T105] referenced by 3 crate(s)
+------------------------------------------------------------------------------
+
+Crates:
+  ml-kem@0.3.8
+  module-lattice@0.2.7
+  x-wing@0.1.1
+
+Copyright (c) 2024-2026 RustCrypto Developers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------------------------
+[T106] referenced by 2 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -8976,7 +9297,7 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-[T104] referenced by 1 crate(s)
+[T107] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9009,7 +9330,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T105] referenced by 1 crate(s)
+[T108] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9043,7 +9364,41 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T106] referenced by 1 crate(s)
+[T109] referenced by 2 crate(s)
+------------------------------------------------------------------------------
+
+Crates:
+  shake@0.1.0
+  sponge-cursor@0.1.0
+
+Copyright (c) 2026 The RustCrypto Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+------------------------------------------------------------------------------
+[T110] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9070,7 +9425,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T107] referenced by 1 crate(s)
+[T111] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9103,7 +9458,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T108] referenced by 1 crate(s)
+[T112] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9137,7 +9492,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-[T109] referenced by 1 crate(s)
+[T113] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9159,7 +9514,7 @@ Permission is granted to anyone to use this software for any purpose, including 
 3. This notice may not be removed or altered from any source distribution.
 
 ------------------------------------------------------------------------------
-[T110] referenced by 1 crate(s)
+[T114] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9180,7 +9535,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-[T111] referenced by 2 crate(s)
+[T115] referenced by 2 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9215,7 +9570,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T112] referenced by 2 crate(s)
+[T116] referenced by 2 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9248,7 +9603,28 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-[T113] referenced by 2 crate(s)
+[T117] referenced by 1 crate(s)
+------------------------------------------------------------------------------
+
+Crates:
+  kem@0.3.0
+
+Copyright 2021 RustCrypto Developers
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+------------------------------------------------------------------------------
+[T118] referenced by 2 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9282,7 +9658,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T114] referenced by 1 crate(s)
+[T119] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9302,7 +9678,7 @@ NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE US
 THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T115] referenced by 2 crate(s)
+[T120] referenced by 2 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9340,7 +9716,7 @@ Tom St Denis
 [/LICENSE #2]
 
 ------------------------------------------------------------------------------
-[T116] referenced by 1 crate(s)
+[T121] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9369,7 +9745,7 @@ MIT License
     SOFTWARE
 
 ------------------------------------------------------------------------------
-[T117] referenced by 1 crate(s)
+[T122] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9398,7 +9774,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T118] referenced by 1 crate(s)
+[T123] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9415,7 +9791,7 @@ The above copyright notice and this permission notice (including the next paragr
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T119] referenced by 2 crate(s)
+[T124] referenced by 2 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9445,7 +9821,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T120] referenced by 1 crate(s)
+[T125] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9474,7 +9850,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T121] referenced by 1 crate(s)
+[T126] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9503,7 +9879,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T122] referenced by 1 crate(s)
+[T127] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9532,7 +9908,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T123] referenced by 1 crate(s)
+[T128] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9561,7 +9937,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T124] referenced by 2 crate(s)
+[T129] referenced by 2 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9591,7 +9967,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T125] referenced by 1 crate(s)
+[T130] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9608,7 +9984,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T126] referenced by 1 crate(s)
+[T131] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9637,7 +10013,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T127] referenced by 1 crate(s)
+[T132] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9670,7 +10046,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T128] referenced by 1 crate(s)
+[T133] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9702,7 +10078,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T129] referenced by 1 crate(s)
+[T134] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9711,7 +10087,7 @@ Crates:
 MIT OR Apache-2.0
 
 ------------------------------------------------------------------------------
-[T130] referenced by 1 crate(s)
+[T135] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9756,7 +10132,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-[T131] referenced by 29 crate(s)
+[T136] referenced by 29 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9815,7 +10191,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T132] referenced by 1 crate(s)
+[T137] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9838,7 +10214,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-[T133] referenced by 1 crate(s)
+[T138] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9869,7 +10245,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-[T134] referenced by 1 crate(s)
+[T139] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9898,7 +10274,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T135] referenced by 3 crate(s)
+[T140] referenced by 3 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9929,7 +10305,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T136] referenced by 1 crate(s)
+[T141] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9958,7 +10334,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T137] referenced by 1 crate(s)
+[T142] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -9987,7 +10363,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T138] referenced by 1 crate(s)
+[T143] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -10016,7 +10392,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T139] referenced by 3 crate(s)
+[T144] referenced by 3 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -10053,7 +10429,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T140] referenced by 1 crate(s)
+[T145] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -10080,7 +10456,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T141] referenced by 1 crate(s)
+[T146] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -10109,7 +10485,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T142] referenced by 3 crate(s)
+[T147] referenced by 3 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -10143,7 +10519,7 @@ OTHER DEALINGS IN THE SOFTWARE.
 For more information, please refer to <http://unlicense.org/>
 
 ------------------------------------------------------------------------------
-[T143] referenced by 3 crate(s)
+[T148] referenced by 3 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -10156,7 +10532,7 @@ This project is dual-licensed under the Unlicense and MIT licenses.
 You may use this code under the terms of either license.
 
 ------------------------------------------------------------------------------
-[T144] referenced by 1 crate(s)
+[T149] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -10190,7 +10566,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[T145] referenced by 1 crate(s)
+[T150] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
@@ -10237,7 +10613,7 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 
 ------------------------------------------------------------------------------
-[T146] referenced by 1 crate(s)
+[T151] referenced by 1 crate(s)
 ------------------------------------------------------------------------------
 
 Crates:
