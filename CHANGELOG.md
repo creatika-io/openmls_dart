@@ -110,7 +110,7 @@
   regenerated with `flutter_rust_bridge` 2.14.0-beta.2, a prerelease.
 - **openmls v0.10.0** — on top of the fixes for GHSA-94v4-rg25-x625 and
   GHSA-p276-g3f3-wwgh in 0.9.2 and the one in 0.9.1.
-- **openmls_frb v4.0.0** — Rust FFI bindings
+- **openmls_frb v4.1.0** — Rust FFI bindings
 
 #### Added
 
