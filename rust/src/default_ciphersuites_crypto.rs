@@ -3,7 +3,7 @@
 //!
 //! Every accepted call reaches RustCrypto with one of their own algorithms as a
 //! constant rather than the caller's value, so link-time optimisation can drop
-//! the code of algorithms neither suite uses.
+//! code neither suite uses.
 
 use openmls::prelude::tls_codec::SecretVLBytes;
 use openmls_rust_crypto::{RandError, RustCrypto};
@@ -35,7 +35,7 @@ impl DefaultCiphersuitesCrypto {
 }
 
 // Literals, not `ciphersuite.hash_algorithm()` and friends: the optimiser does
-// not fold those calls on wasm32, and the code of the other algorithms stays.
+// not fold those calls, and the code of the other algorithms stays.
 fn executed_hash(requested: HashType) -> Result<HashType, CryptoError> {
     match requested {
         HashType::Sha2_256 => Ok(HashType::Sha2_256),

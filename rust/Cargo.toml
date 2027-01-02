@@ -14,8 +14,10 @@ publish = false
 
 [lib]
 name = "openmls_frb"
-# rlib is required so the fuzz crate (rust/fuzz) can link against this crate.
-crate-type = ["cdylib", "staticlib", "rlib"]
+# No "rlib": with one in the list cargo builds every artefact without the release
+# profile's `lto`, and says nothing. The fuzz crate needs an rlib and gets it
+# from a manifest of its own (`make fuzz-crate`).
+crate-type = ["cdylib", "staticlib"]
 
 [dependencies]
 flutter_rust_bridge = "=2.14.0-beta.2"

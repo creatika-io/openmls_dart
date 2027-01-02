@@ -69,6 +69,16 @@ different tool than the release is not a gate, and a test of a library built
 differently is a test of that one), and `make verify-android-alignment` measures
 the result rather than trusting the pin. The first two run it.
 
+⚠ **An `rlib` in the `crate-type` of `rust/Cargo.toml` switches link-time
+optimisation off in every release build, without a word.** Cargo ignores the
+profile's `lto = true` for a crate that is also built as an rlib. So the fuzz
+crate, which needs one, has a manifest of its own: `make fuzz-crate` writes it
+to `rust/fuzz/crate/` from `rust/Cargo.toml`, and `make fuzz` and `make
+fuzz-seed` run that first. Run it yourself before a bare `cargo` command in
+`rust/fuzz/`. `release_profile_keeps_link_time_optimisation` in
+`rust/src/utils.rs` fails when the rlib comes back, as it may with a template
+update.
+
 ⚠ **The Apple libraries are linked with `-headerpad_max_install_names`, by
 `rust/build.rs`.** `dart run`, `dart test` and `flutter test` copy the dylib into
 the consuming project and rewrite its install name to the copy's absolute path;
@@ -415,6 +425,7 @@ make rust-deny                    # Check advisories/licenses/sources (cargo-den
 ```bash
 make setup-fuzz                   # One-time: install nightly + cargo-fuzz
 make fuzz-list                    # List available fuzz targets
+make fuzz-crate                   # Write the manifest and lock file the fuzz crate builds from
 make fuzz-seed                    # Generate seed corpus (extend rust/fuzz/examples/gen_corpus.rs)
 make fuzz ARGS="mls_message -- -max_total_time=60"  # Run a fuzz target
 ```

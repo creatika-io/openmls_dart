@@ -20,6 +20,7 @@ on:
   pull_request:
     paths:
       - 'rust/**'
+      - 'Makefile'
       - '.github/workflows/fuzz.yml'
   schedule:
     # Mondays 04:00 UTC
@@ -130,13 +131,13 @@ jobs:
       # generator that does not build fails the job: that is code nobody
       # compiled. One that builds and then fails leaves a warning and whatever
       # it wrote: a seed is a head start, never a requirement, and the fuzzing
-      # below matters more. The fuzz crate gets the crate's own lock file
-      # before it is built, here and in `make fuzz-seed`.
+      # below matters more. `make fuzz-crate` writes what the fuzz crate builds
+      # from, here and in `make fuzz-seed`.
       - name: Generate seed corpus
         timeout-minutes: 45
         run: |
           if [ -f rust/fuzz/examples/gen_corpus.rs ]; then
-            cp rust/Cargo.lock rust/fuzz/Cargo.lock
+            make fuzz-crate
             (cd rust/fuzz && cargo build --release --example gen_corpus)
             make fuzz-seed || echo "::warning::The seed generator failed; fuzzing from the seeds it wrote, if any"
           else
@@ -148,10 +149,9 @@ jobs:
           TARGET: ${{ matrix.target }}
           SECONDS_TOTAL: ${{ steps.duration.outputs.seconds }}
         run: |
-          # The fuzz crate resolves against the crate's own lock file, so the
-          # parsers fuzzed here are the versions that ship. It is not a member
-          # of the crate's workspace and keeps no lock of its own.
-          cp rust/Cargo.lock rust/fuzz/Cargo.lock
+          # The crate's own lock file and manifest, so the parsers fuzzed here
+          # are the versions that ship.
+          make fuzz-crate
           cd rust
           # -timeout gives libFuzzer a per-input watchdog so a single hanging
           # input is aborted and reported rather than running until the job's
